@@ -590,6 +590,8 @@ def main(run_dir: str, project_prefix: str = "cmsload-") -> None:
                 continue
             if not d.get("Name", "").startswith(project_prefix):
                 continue
+            if d["CPUPerc"] == "--":  # docker had no values for this sample
+                continue
             cpu[d["Name"]].append(float(d["CPUPerc"].rstrip("%")))
             mem[d["Name"]].append(d["MemUsage"].split("/")[0].strip())
         w("\n## Containers (docker stats, 5 s)\n")
