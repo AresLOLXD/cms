@@ -3,7 +3,7 @@
 ## 1. The idle bound of the services
 
 - [x] 1.1 Add the service name set and `-c idle_in_transaction_session_timeout=120000` to the default `options` in `cms/db/connect_options.py`; test every connection path under a service name, a command line tool name and the export child's `argv`, the `PGOPTIONS` and URL overrides, and the set against the database programs that `docker/generate_config.py` starts; verify `connect_options_test.py` passes with each test tagged `# Scenario:`
-- [ ] 1.2 Test, with a 1 s bound, that PostgreSQL ends the idle session and frees its lock, and that on the sync and async engines the next use is a disconnect by `is_disconnect` and a new session works; change the rule only if this fails; verify the tests pass on PostgreSQL 19
+- [x] 1.2 Test, with a 1 s bound, that PostgreSQL ends the idle session and frees its lock, and that on the sync and async engines the next use is a disconnect by `is_disconnect` and a new session works; change the rule only if this fails; verify the tests pass on PostgreSQL 19
 - [ ] 1.3 Add the `-c idle_in_transaction_session_timeout=0` item to the kill-switch suffix in `KILL_SWITCH` and test that it turns off both bounds; verify the kill-switch tests pass
 - [ ] 1.4 Commit the session in `ProxyService._dataset_updated_sync` before `_reinitialize_sync()`, with a test that fails without the commit (short bound, slow reinitialization); verify the ProxyService tests pass
 

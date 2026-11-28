@@ -21,6 +21,7 @@
 import asyncio
 import configparser
 import importlib.util
+import logging
 import os
 import socket
 import subprocess
@@ -33,13 +34,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine.url import make_url
-from sqlalchemy.exc import IntegrityError, InternalError, \
+from sqlalchemy.engine.url import URL, make_url
+from sqlalchemy.exc import DBAPIError, IntegrityError, InternalError, \
     OperationalError, PendingRollbackError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, \
+    create_async_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from cms.conf import config
-from cms.db import custom_psycopg2_connection, engine
+from cms.db import SessionGen, custom_psycopg2_connection, engine
 from cms.db.async_session import _async_database_url, async_engine
 from cms.db.connect_options import IDLE_BOUND_PROGRAMS, LIBPQ_DEFAULTS, \
     PROGRAM_NAME, describe_error, is_disconnect, program_name, sqlstate, \
@@ -731,6 +734,137 @@ class TestIdleTimeoutOverrides(unittest.TestCase):
                           url.render_as_string(hide_password=False)):
             self.assertEqual(_custom_connection_settings(
                 "idle_in_transaction_session_timeout"), ["9s"])
+
+
+def _with_a_short_idle_bound(url: URL) -> URL:
+    """Return url with the CMS defaults and a 1 s idle bound, which its
+    options set over any other.
+
+    """
+    return with_connection_defaults(url.update_query_dict(
+        {"options": "-c idle_in_transaction_session_timeout=1000"}))
+
+
+# Longer than the bound of _with_a_short_idle_bound.
+IDLE_PAUSE_S = 2
+
+TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(3941)")
+TAKE_LOCK = text("SELECT pg_advisory_xact_lock(3941)")
+
+
+class TestTheIdleBoundFires(unittest.TestCase):
+    """What the sync engine does after PostgreSQL ends an idle
+    session.
+
+    """
+
+    def setUp(self):
+        self.idle_engine = create_engine(
+            _with_a_short_idle_bound(make_url(config.database.url)))
+        self.addCleanup(self.idle_engine.dispose)
+
+    def _lock_is_free(self) -> bool:
+        with engine.connect() as connection:
+            return connection.execute(TRY_LOCK).scalar_one()
+
+    def test_the_lock_of_an_idle_transaction_is_released(self):
+        # Scenario: An idle transaction is ended and its locks are released
+        session = Session(self.idle_engine)
+        session.execute(TAKE_LOCK)
+        self.assertFalse(self._lock_is_free())
+        time.sleep(IDLE_PAUSE_S)
+        self.assertTrue(self._lock_is_free())
+        # The close sends a rollback, which finds the connection gone.
+        with self.assertRaises(DBAPIError):
+            session.close()
+
+    def _check_the_next_session_works(self, next_call: str) -> None:
+        """Kill an idle session, then use it and a new one.
+
+        next_call: the method that finds the connection gone.
+
+        """
+        with Session(self.idle_engine) as session:
+            session.execute(text("SELECT 1"))
+            time.sleep(IDLE_PAUSE_S)
+            with self.assertRaises(DBAPIError) as caught:
+                if next_call == "execute":
+                    session.execute(text("SELECT 1"))
+                else:
+                    session.commit()
+            self.assertTrue(is_disconnect(caught.exception))
+            session.rollback()
+            self.assertEqual(
+                session.execute(text("SELECT 1")).scalar_one(), 1)
+        with Session(self.idle_engine) as new_session:
+            self.assertEqual(
+                new_session.execute(text("SELECT 1")).scalar_one(), 1)
+
+    def test_the_next_session_works_after_a_statement_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        self._check_the_next_session_works("execute")
+
+    def test_the_next_session_works_after_a_commit_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        self._check_the_next_session_works("commit")
+
+    def test_the_exit_of_session_gen_after_a_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        records: list[logging.LogRecord] = []
+        handler = logging.Handler(logging.WARNING)
+        handler.emit = records.append
+        logger = logging.getLogger("cms.db.connect_options")
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+        with patch("cms.db.session.Session",
+                   sessionmaker(self.idle_engine)):
+            with SessionGen() as session:
+                session.execute(text("SELECT 1"))
+                time.sleep(IDLE_PAUSE_S)
+            self.assertLessEqual(len(records), 1)
+            with SessionGen() as session:
+                self.assertEqual(
+                    session.execute(text("SELECT 1")).scalar_one(), 1)
+
+
+class TestTheIdleBoundFiresOnTheAsyncEngine(unittest.IsolatedAsyncioTestCase):
+    """The same on the async engine (psycopg 3)."""
+
+    async def asyncSetUp(self):
+        self.idle_engine = create_async_engine(
+            _with_a_short_idle_bound(_async_database_url()))
+        self.addAsyncCleanup(self.idle_engine.dispose)
+
+    async def _check_the_next_session_works(self, next_call: str) -> None:
+        """Kill an idle session, then use it and a new one.
+
+        next_call: the method that finds the connection gone.
+
+        """
+        async with AsyncSession(self.idle_engine) as session:
+            await session.execute(text("SELECT 1"))
+            await asyncio.sleep(IDLE_PAUSE_S)
+            with self.assertRaises(DBAPIError) as caught:
+                if next_call == "execute":
+                    await session.execute(text("SELECT 1"))
+                else:
+                    await session.commit()
+            self.assertTrue(is_disconnect(caught.exception))
+            await session.rollback()
+            self.assertEqual(
+                (await session.execute(text("SELECT 1"))).scalar_one(), 1)
+        async with AsyncSession(self.idle_engine) as new_session:
+            self.assertEqual(
+                (await new_session.execute(text("SELECT 1"))).scalar_one(), 1)
+
+    async def test_the_next_session_works_after_a_statement_found_the_kill(
+            self):
+        # Scenario: The next session of a service works after an idle kill
+        await self._check_the_next_session_works("execute")
+
+    async def test_the_next_session_works_after_a_commit_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        await self._check_the_next_session_works("commit")
 
 
 class TestTheLockTimeoutFires(unittest.TestCase):
