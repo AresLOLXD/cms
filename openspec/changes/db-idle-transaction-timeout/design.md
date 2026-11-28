@@ -7,8 +7,9 @@
   (`lock_timeout`), then `PGOPTIONS`, then the URL's own `options`.
 - `PROGRAM_NAME` in that module is computed from `sys.argv` at import, before
   the engines are built: `cmsContestWebServer 2` for a service. For
-  `python -m cmscontrib.DumpExporter`, `argv[0]` is `-m` while the package is
-  imported, so the export child never matches a service name.
+  `python -m cmscontrib.DumpExporter`, `cms.db` is first imported from the
+  module's body, when `argv[0]` is the path of `DumpExporter.py`, so the export
+  child never matches a service name.
 - The stage-1 design (`docs/superpowers/specs/2026-10-08-db-transport-timeouts-design.md`)
   left the idle bound for stage 2, "for services only, through the per-process
   profile".
@@ -83,6 +84,9 @@
   test looks for it; the kill switch removes the bound.
 - [The AWS testcase zip download idles over 120 s] → no query follows it; the
   session close logs at most a warning.
+- [AWS's "add testcases from a zip" idles while it stores one testcase pair]
+  → only a pair that takes over 120 s to store is affected; AWS then says it
+  could not add the test.
 - [A transaction idles because the event loop or the thread is starved for 120
   s] → the service was already unusable; the transaction is retried or reported
   like any lost connection.
