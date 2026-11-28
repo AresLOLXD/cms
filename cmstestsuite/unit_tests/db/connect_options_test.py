@@ -54,7 +54,8 @@ from cms.db.fsobject import LargeObject
 # timeouts off"). Keep the two identical.
 KILL_SWITCH = ("?connect_timeout=0&keepalives_idle=7200"
                "&keepalives_interval=75&keepalives_count=9"
-               "&tcp_user_timeout=0&options=-c%20lock_timeout%3D0")
+               "&tcp_user_timeout=0&options=-c%20lock_timeout%3D0"
+               "%20-c%20idle_in_transaction_session_timeout%3D0")
 
 # SO_KEEPALIVE, TCP_KEEPIDLE, TCP_KEEPINTVL, TCP_KEEPCNT and
 # TCP_USER_TIMEOUT of a connection's socket.
@@ -345,7 +346,8 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "postgresql+psycopg2://u@h/db?options=-c%20geqo%3Doff"))
         self.assertEqual(query["options"],
                          "-c lock_timeout=30000 -c geqo=off "
-                         "-c lock_timeout=0")
+                         "-c lock_timeout=0 "
+                         "-c idle_in_transaction_session_timeout=0")
 
     def test_a_repeated_managed_key_takes_its_last_value(self):
         # Scenario: The kill switch wins over a key the URL already sets
@@ -360,7 +362,8 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "keepalives_idle": "7200", "keepalives_interval": "75",
             "keepalives_count": "9", "tcp_user_timeout": "0",
             "fallback_application_name": "b",
-            "options": "-c lock_timeout=30000 -c lock_timeout=0"})
+            "options": "-c lock_timeout=30000 -c lock_timeout=0 "
+                       "-c idle_in_transaction_session_timeout=0"})
 
     def test_other_repeated_keys_pass_through(self):
         # SQLAlchemy reads repeated host and port keys as several hosts.
@@ -386,7 +389,8 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "connect_timeout": "0", "keepalives_idle": "7200",
             "keepalives_interval": "75", "keepalives_count": "9",
             "tcp_user_timeout": "0",
-            "options": "-c lock_timeout=30000 -c lock_timeout=0"})
+            "options": "-c lock_timeout=30000 -c lock_timeout=0 "
+                       "-c idle_in_transaction_session_timeout=0"})
 
 
 class TestIdleBoundDefault(unittest.TestCase):
@@ -734,6 +738,21 @@ class TestIdleTimeoutOverrides(unittest.TestCase):
                           url.render_as_string(hide_password=False)):
             self.assertEqual(_custom_connection_settings(
                 "idle_in_transaction_session_timeout"), ["9s"])
+
+    def test_the_kill_switch_turns_off_both_bounds(self):
+        # Scenario: The kill switch turns off both bounds
+        names = ("lock_timeout", "idle_in_transaction_session_timeout")
+        with patch.object(config.database, "url",
+                          with_kill_switch(config.database.url)):
+            self.assertEqual(_custom_connection_settings(*names), ["0", "0"])
+            switched = create_engine(
+                with_connection_defaults(make_url(config.database.url)))
+        self.addCleanup(switched.dispose)
+        with switched.connect() as connection:
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertEqual(connection.execute(
+                        text("SHOW " + name)).scalar_one(), "0")
 
 
 def _with_a_short_idle_bound(url: URL) -> URL:

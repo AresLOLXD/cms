@@ -124,9 +124,10 @@ def with_connection_defaults(url: URL) -> URL:
     then the PGOPTIONS environment variable, then url's own options,
     joined by spaces. Libpq ignores PGOPTIONS once options is given,
     and PostgreSQL applies the -c switches in order, so both still apply
-    and the last one wins: options=-c lock_timeout=0 in the URL
-    switches the lock bound off. It works on URL objects, because
-    str(url) would mask the password.
+    and the last one wins: options=-c lock_timeout=0 -c
+    idle_in_transaction_session_timeout=0 in the URL, as in the
+    runbook's kill switch, switches both bounds off. It works on URL
+    objects, because str(url) would mask the password.
 
     url: the configured database URL.
 
