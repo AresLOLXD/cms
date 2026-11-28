@@ -112,3 +112,35 @@ Actions) on the finished branch, before the merge. Pass: no `lock timeout` and
 no idle-in-transaction error in the CMS and PostgreSQL logs, every submission
 ends in a final state, and scored p95, CWS p99 and drain time stay within the
 spread of earlier runs.
+
+### Result (2026-11-28, run 46098939845, `portable` profile)
+
+Four pair runs of the finished branch (`0addffa7`) against upstream. The run is
+red because `analyze.py` crashed on one `docker stats` sample with no values
+(fixed in this change's branch); the load itself finished, and the numbers of
+that run come from re-running the fixed analysis on its artifacts.
+
+| fork run | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| submissions in the database, all scored | 1203 | 948 | 971 | 1076 |
+| idle-in-transaction errors | 0 | 0 | 0 | 0 |
+| lock timeouts in PostgreSQL | 0 | 1 | 1 | 1 |
+| score mismatches (upstream, same runner) | 0 (3) | 13 (24) | 17 (13) | 0 (0) |
+| scored p95, s | 629 | 695 | 607 | 703 |
+| drain after the stop, s | 717 | 935 | 875 | 798 |
+
+- **The "no lock timeout" criterion was not met.** Each of the three timeouts
+  was a CWS activity flush waiting for its advisory lock in the end burst,
+  which logs that the next flush retries it; no log line reports dropped
+  activity (the stored rows were not compared). The 30 s lock bound comes from
+  omi.19 and this change does not touch it. The user accepted the result.
+- Scored p95 is within, or below, the fork's runs of 2026-10-07 (628-776 s).
+  Drain is above their range (697-871 s) in runs 2 and 3, by 64 s and 4 s.
+- On the runners of runs 2 and 3, containers of both fork and upstream failed
+  for moments to resolve each other's names. The failed testcases of the
+  mismatches there are mostly time limits. Runner load or instability is the
+  likely cause; it was not proven.
+- No control run of `main` on the same runners was made (the user's choice), so
+  a small performance difference cannot be ruled out. CWS p99 per phase was
+  only spot-checked.
+

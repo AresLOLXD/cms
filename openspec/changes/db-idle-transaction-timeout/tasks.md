@@ -19,7 +19,7 @@
 ## 4. Verify
 
 - [ ] 4.1 Run both pytest groups (separate processes) on PostgreSQL 19, `pyflakes`, `openspec validate db-idle-transaction-timeout --strict` and the Scenario-to-test check; run `graphify update .`
-- [ ] 4.2 Run the contest-shaped load test on a `loadtest/<topic>` branch (ask before pushing it), delete the branch afterwards, and record the result against the pass criteria of `design.md`
+- [x] 4.2 Run the contest-shaped load test on a `loadtest/<topic>` branch (ask before pushing it), delete the branch afterwards, and record the result against the pass criteria of `design.md`
 
 ## Workflow follow-up
 
