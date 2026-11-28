@@ -9,7 +9,7 @@
 
 ## 2. The watchdog's lock-wait hold
 
-- [ ] 2.1 Set `LOCK_WAIT_S` to 15.0 in `cms/watchdog/policy.py`, update the H3 boundary tests, and add the test that `LOCK_WAIT_S + CYCLE_S <= LOCK_TIMEOUT_MS / 1000`; verify the `cmstestsuite/unit_tests/watchdog/` tests pass
+- [x] 2.1 Set `LOCK_WAIT_S` to 15.0 in `cms/watchdog/policy.py`, update the H3 boundary tests, and add the test that `LOCK_WAIT_S + CYCLE_S <= LOCK_TIMEOUT_MS / 1000`; verify the `cmstestsuite/unit_tests/watchdog/` tests pass
 
 ## 3. Docs and version
 

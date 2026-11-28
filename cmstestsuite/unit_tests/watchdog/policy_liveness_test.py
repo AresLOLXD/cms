@@ -20,9 +20,10 @@
 
 import unittest
 
+from cms.db.connect_options import LOCK_TIMEOUT_MS
 from cms.watchdog.policy import ALERT_REPEAT_S, CYCLE_S, ENFORCE, \
-    GATE_KILL_S, OBSERVE, RESTART, SERVICES_POOL, Backend, Booking, Gate, \
-    Ledger, Probe, busy_sections, hhmm_utc
+    GATE_KILL_S, LOCK_WAIT_S, OBSERVE, RESTART, SERVICES_POOL, Backend, \
+    Booking, Gate, Ledger, Probe, busy_sections, hhmm_utc
 from cmstestsuite.unit_tests.watchdog.scenario import CWS0, CWS1, \
     DEFAULT_PROGRAMS, ES, GREEN, LS, RED, W0, W1, Scenario, actions, \
     alerts, held, lock_wait_snapshot, program
@@ -389,6 +390,30 @@ class TestHoldsAlone(unittest.TestCase):
         self.assertIn("Ending a blocker is a human decision", alert.text)
         self.assertNotIn("orphan", alert.text)
 
+    # Scenario: A lock wait older than 15 seconds holds the restart
+    def test_h3_a_wait_older_than_15_s_holds_the_restart(self):
+        s = Scenario()
+        s.warm_up()
+        snapshot = (
+            Backend(pid=500, application_name="cmsEvaluationService 0",
+                    state="active", wait_event_type="Lock",
+                    query_age_s=20.0, blocked_by=(900,)),
+            Backend(pid=900, application_name="psql",
+                    state="idle in transaction", xact_age_s=100.0))
+        alert = self.assertHeldBy(
+            trip(s, gate=Gate(True, backends=snapshot)), "H3")
+        self.assertIn(
+            "'cmsEvaluationService 0' (pid 500): its statement has been "
+            "waiting 20 s on a lock held by pid 900 ('psql', idle in "
+            "transaction, transaction open 100 s)", alert.text)
+
+    # Scenario: The hold age leaves one cycle before the lock bound
+    def test_h3_age_leaves_one_cycle_before_the_lock_bound(self):
+        self.assertLessEqual(
+            LOCK_WAIT_S + CYCLE_S, LOCK_TIMEOUT_MS / 1000,
+            "cmsWatchdog (cms/watchdog/policy.py): a lock wait must stay "
+            "past H3's age for a whole cycle before PostgreSQL ends it")
+
     def test_h3_shows_hidden_fields_as_unknown(self):
         s = Scenario()
         s.warm_up()
@@ -465,13 +490,14 @@ class TestHoldsAlone(unittest.TestCase):
                 self.assertIn("transaction open unknown)", alert.text)
                 self.assertNotIn("orphan", alert.text)
 
+    # Scenario: A younger lock wait holds nothing
     def test_h3_ignores_a_short_wait_and_a_session_of_another_program(
             self):
         s = Scenario()
         s.warm_up()
         snapshot = (
             Backend(pid=500, application_name="cmsEvaluationService 0",
-                    wait_event_type="Lock", query_age_s=30.0,
+                    wait_event_type="Lock", query_age_s=15.0,
                     blocked_by=(900,)),
             Backend(pid=501, application_name="psql",
                     wait_event_type="Lock", query_age_s=500.0,
