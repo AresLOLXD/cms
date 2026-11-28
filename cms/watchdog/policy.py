@@ -92,7 +92,9 @@ FATAL_RED_LOOKBACK_S = 15.0
 
 # Holds (3.6).
 GREEN_BEFORE_RESTART_S = 120.0
-LOCK_WAIT_S = 30.0
+# At least one cycle under the 30 s lock bound (lock_timeout), where
+# PostgreSQL ends the wait: otherwise no cycle may see it.
+LOCK_WAIT_S = 15.0
 # H3's line names at most this many waiting sessions, and this many
 # blockers of each, so that it stays a line.
 LOCK_WAIT_LISTED = 3

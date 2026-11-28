@@ -257,6 +257,18 @@ flush or sweep retries it; a command such as `cmsDropDB` or `cmsInitDB`
 fails and can be run again. If it repeats, find the session that holds
 the lock with the holder query (below) and end it.
 
+Nor can a service keep a transaction idle forever. When a connection of
+`cmsContestWebServer`, `cmsAdminWebServer`, `cmsEvaluationService`,
+`cmsScoringService`, `cmsProxyService`, `cmsWorker` or `cmsTelegramBot`
+stays idle in a transaction for more than 120 seconds, PostgreSQL ends
+that session, which releases its locks. The service's next database
+session works without a restart. The error of the call that finds the
+connection gone can say
+`terminating connection due to idle-in-transaction timeout`, or only
+`server closed the connection unexpectedly`, which does not name this
+limit; the PostgreSQL log on its host names it. The command line tools,
+and the dump export that AWS runs, get no such limit from CMS.
+
 The driver's error text is in `./logs.sh --tail 2000 cms`. The **Logs**
 table on **Overview** shows only the message of each line, not the error
 text that follows it.
@@ -289,7 +301,8 @@ text that follows it.
    `state` is `idle in transaction`, or `active` with `wait_event_type`
    `Client` (it waits for a client that is gone). After a network cut,
    PostgreSQL can keep such a transaction, and its locks, for about 2
-   hours.
+   hours. A service's `idle in transaction` session is the exception:
+   PostgreSQL ends it after 120 seconds idle.
 6. Do not press **Regenerate** while database errors continue: it fails
    and leaves the scoreboard as it was, and AWS says "requested" anyway.
    Once PostgreSQL answers, press it again; `./logs.sh cms` says
@@ -327,13 +340,18 @@ add this suffix to `CMS_DB_URL` in `.env`, with `&` instead of its `?` if
 the URL already has a `?`:
 
 ```text
-?connect_timeout=0&keepalives_idle=7200&keepalives_interval=75&keepalives_count=9&tcp_user_timeout=0&options=-c%20lock_timeout%3D0
+?connect_timeout=0&keepalives_idle=7200&keepalives_interval=75&keepalives_count=9&tcp_user_timeout=0&options=-c%20lock_timeout%3D0%20-c%20idle_in_transaction_session_timeout%3D0
 ```
 
 Then run `./up.sh` and choose no rebuild (1): it recreates the
 containers, so every service restarts. CMS then waits for PostgreSQL,
 and for locks, without a short limit again, as before. The suffix does not switch off the
 5-second lock limit of `cmsSetupDB` (see "Before the start").
+
+The suffix also switches off the 120-second limit on idle transactions.
+If `CMS_DB_URL` has the older suffix, which ends in
+`options=-c%20lock_timeout%3D0`, that limit stays on: replace the older
+suffix with the one above.
 
 If after a deploy every service fails to connect with a `FATAL` error that
 names `options` or an unrecognized parameter (a connection pooler or proxy
@@ -348,13 +366,14 @@ A new connection must get these settings. In the `cms` container:
 
 ```bash
 docker compose -f docker/docker-compose.prod.yml --env-file .env -p <project> \
-    exec -T cms python3 -c 'import os, socket; from cms.db import custom_psycopg2_connection; c = custom_psycopg2_connection(); s = socket.socket(fileno=os.dup(c.fileno())); print("TCP_USER_TIMEOUT", s.getsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT)); s.close(); k = c.cursor(); k.execute("SHOW application_name"); print("application_name", k.fetchone()[0]); k.execute("SHOW lock_timeout"); print("lock_timeout", k.fetchone()[0])'
+    exec -T cms python3 -c 'import os, socket, sys; sys.argv[0] = "cmsWorker"; from cms.db import custom_psycopg2_connection; c = custom_psycopg2_connection(); s = socket.socket(fileno=os.dup(c.fileno())); print("TCP_USER_TIMEOUT", s.getsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT)); s.close(); k = c.cursor(); k.execute("SHOW application_name"); print("application_name", k.fetchone()[0]); k.execute("SHOW lock_timeout"); print("lock_timeout", k.fetchone()[0]); k.execute("SHOW idle_in_transaction_session_timeout"); print("idle_in_transaction_session_timeout", k.fetchone()[0])'
 ```
 
 It must print `TCP_USER_TIMEOUT 60000` (or the value that `CMS_DB_URL`
-sets), `lock_timeout 30s` (`0` with the suffix above) and a non-empty
-`application_name`: here `-c`, the name of a
-`python3 -c` program. Then
+sets), `lock_timeout 30s` and `idle_in_transaction_session_timeout 2min`
+(both `0` with the suffix above) and `application_name cmsWorker`: the
+command takes the name of a service, so that CMS sets on its connection
+the limits of a service. Then
 `./logs.sh --tail 2000 cms | grep -E 'timeout expired|closed the connection|Lost the database|Connection timed out|could not receive data from server'`
 must print nothing.
 
@@ -414,7 +433,7 @@ applies, it goes out at once.
 |------|-----------------|------------|
 | H1 | supervisord did not answer. | Run `./status.sh`. |
 | H2 | The database does not answer, or has answered for less than 120 seconds. | Follow "When the database misbehaves". |
-| H3 | A CMS session has waited more than 30 seconds for a database lock. The alert names up to 3 waiting sessions and up to 3 blockers of each: its pid, its program, its state and how long its transaction has been open. | See "A lock blocks CMS". Ending a blocker is your decision. |
+| H3 | A CMS session has waited more than 15 seconds for a database lock. The alert names up to 3 waiting sessions and up to 3 blockers of each: its pid, its program, its state and how long its transaction has been open. | See "A lock blocks CMS". Ending a blocker is your decision. |
 | H4 | Two or more programs of the same class fail together (two Contest Web Servers, for example). | Find what they share (the database, the disk, the load). Restart them by hand one at a time, and only once you know the cause. |
 | H5 | More than a third of the programs it probes fail a check at once (the Workers are not counted). | Check the load of the server and of the database. |
 | H6 | The program, or the watchdog itself, started less than 120 seconds ago, or the watchdog acted on it less than 120 seconds ago. | If the program or the watchdog started: wait. If the watchdog acted on it (or would have): it judges the program again 120 seconds after that; in `observe` mode, or for a class that is not in `CMS_WATCHDOG_RESTART`, it restarts nothing, so decide by hand, after `cmsWatchdog --snapshot`. |

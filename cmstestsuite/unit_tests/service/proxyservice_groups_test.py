@@ -12,10 +12,11 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urljoin
 
 import requests.exceptions
-from sqlalchemy import select, text
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.exc import DBAPIError, OperationalError, \
     PendingRollbackError, TimeoutError as PoolTimeoutError
-from sqlalchemy.orm import object_session
+from sqlalchemy.orm import object_session, sessionmaker
 from sqlalchemy.sql.dml import Update
 
 from cmstestsuite.unit_tests.databasemixin import DatabaseMixin
@@ -28,6 +29,7 @@ from cmstestsuite.unit_tests.service.proxyexecutor_test import \
 from cms import config
 from cms.conf import Address
 from cms.db import Contest, Dataset, RankingGroup, SessionGen
+from cms.db.connect_options import with_connection_defaults
 from cms.service.ProxyService import ProxyExecutor, ProxyOperation, \
     ProxyService, RefusedEntity, _is_database_error, encode_id
 from cmscommon.constants import SCORE_MODE_MAX
@@ -1889,6 +1891,28 @@ class TestProxyServiceGroups(
         await self._settle(service)
 
         self.assertEqual(log, [])
+
+    async def test_dataset_updated_survives_a_slow_reinitialization(self):
+        # Scenario: A slow ranking reinitialization does not lose the new scores  # noqa: E501
+        service = await self.start()
+        task_id = self.contest_a.tasks[0].id
+        self.clear_requests()
+        # The service's sessions get a 1 s idle bound, and the
+        # reinitialization takes longer than that.
+        idle_engine = create_engine(with_connection_defaults(
+            make_url(config.database.url).update_query_dict(
+                {"options": "-c idle_in_transaction_session_timeout=1000"})))
+        self.addCleanup(idle_engine.dispose)
+
+        with patch("cms.db.session.Session", sessionmaker(idle_engine)), \
+                patch.object(service, "_reinitialize_sync",
+                             lambda: time.sleep(2)):
+            await service.dataset_updated(task_id)
+        await self._settle(service)
+
+        self.assertEqual(self.payload_keys("olim/submissions/"),
+                         {"%d" % self.sub_a.id})
+        self.assertIn(url("olim/subchanges/"), self.put_urls())
 
     async def test_dataset_updated_also_applies_a_group_change_not_told_yet(
         self,

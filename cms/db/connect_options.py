@@ -24,9 +24,10 @@ custom_psycopg2_connection) gets the libpq keywords of LIBPQ_DEFAULTS
 and a fallback_application_name, merged under the query of the
 configured URL, where the user's keys win. They bound how long a
 connect, or a call on a dead connection, can wait (#39). It also gets
-an "options" keyword that bounds lock waits (LOCK_TIMEOUT_MS), followed
-by PGOPTIONS and the URL's own options, so that both still apply and
-win over it.
+an "options" keyword that bounds lock waits (LOCK_TIMEOUT_MS) and, in
+the programs of IDLE_BOUND_PROGRAMS, idle transactions
+(IDLE_IN_TRANSACTION_TIMEOUT_MS), followed by PGOPTIONS and the URL's
+own options, so that both still apply and win over it.
 
 This module imports only SQLAlchemy and the standard library: the
 cms.db package imports it before it creates its engines.
@@ -63,6 +64,19 @@ LIBPQ_DEFAULTS: dict[str, str] = {
 # SQLSTATE 55P03 (#39 stage 2a). A transaction's SET LOCAL lock_timeout
 # (the fork's 5 s schema updates) still wins over it.
 LOCK_TIMEOUT_MS = 30000
+
+
+# Milliseconds a service's session may keep a transaction idle before
+# PostgreSQL ends it, which releases its locks (#39).
+IDLE_IN_TRANSACTION_TIMEOUT_MS: int = 120000
+
+# The programs that get that bound: the long-running ones that use the
+# database. Command line tools do not, as their transactions can idle for
+# long. A new such service must be added here (a test compares this set
+# with what docker/generate_config.py starts).
+IDLE_BOUND_PROGRAMS: frozenset[str] = frozenset({
+    "cmsAdminWebServer", "cmsContestWebServer", "cmsEvaluationService",
+    "cmsProxyService", "cmsScoringService", "cmsTelegramBot", "cmsWorker"})
 
 
 # Seconds a session waits for a free pooled connection before it fails
@@ -104,12 +118,16 @@ def with_connection_defaults(url: URL) -> URL:
     already sets it), its last value counts, as in libpq. The rest of
     the query (host=/socket/dir, sslmode, ...) passes through, repeated
     keys included. options is the exception: it becomes "-c
-    lock_timeout=LOCK_TIMEOUT_MS", then the PGOPTIONS environment
-    variable, then url's own options, joined by spaces. Libpq ignores
-    PGOPTIONS once options is given, and PostgreSQL applies the -c
-    switches in order, so both still apply and the last one wins:
-    options=-c lock_timeout=0 in the URL switches the bound off. It
-    works on URL objects, because str(url) would mask the password.
+    lock_timeout=LOCK_TIMEOUT_MS", then, if the first word of
+    PROGRAM_NAME is in IDLE_BOUND_PROGRAMS, "-c
+    idle_in_transaction_session_timeout=IDLE_IN_TRANSACTION_TIMEOUT_MS",
+    then the PGOPTIONS environment variable, then url's own options,
+    joined by spaces. Libpq ignores PGOPTIONS once options is given,
+    and PostgreSQL applies the -c switches in order, so both still apply
+    and the last one wins: options=-c lock_timeout=0 -c
+    idle_in_transaction_session_timeout=0 in the URL, as in the
+    runbook's kill switch, switches both bounds off. It works on URL
+    objects, because str(url) would mask the password.
 
     url: the configured database URL.
 
@@ -123,8 +141,13 @@ def with_connection_defaults(url: URL) -> URL:
     last_values = {key: values[-1]
                    for key, values in url.normalized_query.items()
                    if key in defaults}
+    idle_bound = None
+    if PROGRAM_NAME.split(" ", 1)[0] in IDLE_BOUND_PROGRAMS:
+        idle_bound = "-c idle_in_transaction_session_timeout=%d" \
+            % IDLE_IN_TRANSACTION_TIMEOUT_MS
     options = " ".join(filter(None, (
         "-c lock_timeout=%d" % LOCK_TIMEOUT_MS,
+        idle_bound,
         os.environ.get("PGOPTIONS"),
         *url.normalized_query.get("options", ()))))
     return url.set(query={**defaults, **url.query, **last_values,

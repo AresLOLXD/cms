@@ -19,24 +19,33 @@
 """Tests for cms.db.connect_options, the connection defaults (#39)."""
 
 import asyncio
+import configparser
+import importlib.util
+import logging
 import os
 import socket
+import subprocess
 import sys
+import tempfile
+import textwrap
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine.url import make_url
-from sqlalchemy.exc import IntegrityError, InternalError, \
+from sqlalchemy.engine.url import URL, make_url
+from sqlalchemy.exc import DBAPIError, IntegrityError, InternalError, \
     OperationalError, PendingRollbackError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, \
+    create_async_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from cms.conf import config
-from cms.db import custom_psycopg2_connection, engine
+from cms.db import SessionGen, custom_psycopg2_connection, engine
 from cms.db.async_session import _async_database_url, async_engine
-from cms.db.connect_options import LIBPQ_DEFAULTS, PROGRAM_NAME, \
-    describe_error, is_disconnect, program_name, sqlstate, \
+from cms.db.connect_options import IDLE_BOUND_PROGRAMS, LIBPQ_DEFAULTS, \
+    PROGRAM_NAME, describe_error, is_disconnect, program_name, sqlstate, \
     with_connection_defaults
 from cms.db.fsobject import LargeObject
 
@@ -45,7 +54,8 @@ from cms.db.fsobject import LargeObject
 # timeouts off"). Keep the two identical.
 KILL_SWITCH = ("?connect_timeout=0&keepalives_idle=7200"
                "&keepalives_interval=75&keepalives_count=9"
-               "&tcp_user_timeout=0&options=-c%20lock_timeout%3D0")
+               "&tcp_user_timeout=0&options=-c%20lock_timeout%3D0"
+               "%20-c%20idle_in_transaction_session_timeout%3D0")
 
 # SO_KEEPALIVE, TCP_KEEPIDLE, TCP_KEEPINTVL, TCP_KEEPCNT and
 # TCP_USER_TIMEOUT of a connection's socket.
@@ -113,6 +123,94 @@ def _custom_connection_settings(*names: str) -> list[str]:
         return _show(connection, *names)
     finally:
         connection.close()
+
+
+def _as_program(test: unittest.TestCase, name: str) -> None:
+    """Make connect_options see the program name for the rest of test."""
+    patcher = patch("cms.db.connect_options.PROGRAM_NAME", name)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
+def _run_python(directory: str, *args: str) -> list[str]:
+    """Run a new Python in directory, without PGOPTIONS.
+
+    directory: the working directory of the child.
+    args: the command line of the child, after the interpreter.
+
+    return: the lines the child printed.
+
+    raise (AssertionError): if the child fails.
+
+    """
+    env = {key: value for key, value in os.environ.items()
+           if key != "PGOPTIONS"}
+    result = subprocess.run(
+        [sys.executable, *args], cwd=directory, env=env,
+        capture_output=True, text=True, timeout=60)
+    if result.returncode != 0:
+        raise AssertionError("the child failed:\n" + result.stderr)
+    return result.stdout.splitlines()
+
+
+# What a service prints: the idle bound on every connection path. The
+# green connection comes last: green mode cannot be used for large
+# objects.
+SERVICE_SCRIPT = textwrap.dedent("""\
+    import asyncio
+
+    from sqlalchemy import text
+
+    from cms.db import async_engine, custom_psycopg2_connection, engine
+    from cms.db.fsobject import LargeObject
+
+    SHOW = "SHOW idle_in_transaction_session_timeout"
+
+
+    def show(connection):
+        cursor = connection.cursor()
+        cursor.execute(SHOW)
+        print(cursor.fetchone()[0])
+        cursor.close()
+
+
+    async def show_async():
+        async with async_engine.connect() as connection:
+            print((await connection.execute(text(SHOW))).scalar_one())
+        await async_engine.dispose()
+
+
+    def show_custom():
+        connection = custom_psycopg2_connection()
+        show(connection)
+        connection.close()
+
+
+    with engine.connect() as connection:
+        print(connection.execute(text(SHOW)).scalar_one())
+    asyncio.run(show_async())
+    show_custom()
+    large_object = LargeObject(0, "wb")
+    show(large_object._conn)
+    large_object.close()
+    LargeObject.unlink(large_object.loid)
+
+    from cms.io.PsycoGevent import make_psycopg_green
+    make_psycopg_green()
+    show_custom()
+    """)
+
+
+# What the dump export prints, run as AWS runs it.
+EXPORT_SCRIPT = textwrap.dedent("""\
+    from sqlalchemy import text
+
+    from cms.db import engine
+
+    with engine.connect() as connection:
+        print(connection.execute(
+            text("SHOW idle_in_transaction_session_timeout")).scalar_one())
+    """)
 
 
 def _database_over_tcp() -> bool:
@@ -248,7 +346,8 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "postgresql+psycopg2://u@h/db?options=-c%20geqo%3Doff"))
         self.assertEqual(query["options"],
                          "-c lock_timeout=30000 -c geqo=off "
-                         "-c lock_timeout=0")
+                         "-c lock_timeout=0 "
+                         "-c idle_in_transaction_session_timeout=0")
 
     def test_a_repeated_managed_key_takes_its_last_value(self):
         # Scenario: The kill switch wins over a key the URL already sets
@@ -263,7 +362,8 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "keepalives_idle": "7200", "keepalives_interval": "75",
             "keepalives_count": "9", "tcp_user_timeout": "0",
             "fallback_application_name": "b",
-            "options": "-c lock_timeout=30000 -c lock_timeout=0"})
+            "options": "-c lock_timeout=30000 -c lock_timeout=0 "
+                       "-c idle_in_transaction_session_timeout=0"})
 
     def test_other_repeated_keys_pass_through(self):
         # SQLAlchemy reads repeated host and port keys as several hosts.
@@ -289,7 +389,96 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "connect_timeout": "0", "keepalives_idle": "7200",
             "keepalives_interval": "75", "keepalives_count": "9",
             "tcp_user_timeout": "0",
-            "options": "-c lock_timeout=30000 -c lock_timeout=0"})
+            "options": "-c lock_timeout=30000 -c lock_timeout=0 "
+                       "-c idle_in_transaction_session_timeout=0"})
+
+
+class TestIdleBoundDefault(unittest.TestCase):
+    """Which programs get the idle bound in their options (#39)."""
+
+    def setUp(self):
+        _without_pgoptions(self)
+
+    @staticmethod
+    def _options() -> str:
+        return with_connection_defaults(
+            make_url("postgresql+psycopg2://u@h/db")).query["options"]
+
+    def test_every_service_gets_the_bound(self):
+        # Scenario: Every service connection starts with the idle bound
+        for name in ("cmsContestWebServer", "cmsAdminWebServer",
+                     "cmsEvaluationService", "cmsScoringService",
+                     "cmsProxyService", "cmsWorker", "cmsTelegramBot",
+                     "cmsEvaluationService 0"):
+            with self.subTest(name=name), \
+                    patch("cms.db.connect_options.PROGRAM_NAME", name):
+                self.assertEqual(
+                    self._options(),
+                    "-c lock_timeout=30000 "
+                    "-c idle_in_transaction_session_timeout=120000")
+
+    def test_a_command_line_tool_gets_no_idle_bound(self):
+        # Scenario: A command line tool gets no idle bound
+        for name in ("cmsCleanFiles", "cmsImportContest", "cmsRemoveContest",
+                     ""):
+            with self.subTest(name=name), \
+                    patch("cms.db.connect_options.PROGRAM_NAME", name):
+                self.assertEqual(self._options(), "-c lock_timeout=30000")
+
+    def test_the_set_matches_the_services_that_docker_starts(self):
+        # Scenario: Every service connection starts with the idle bound
+        path = Path(__file__).parents[3] / "docker" / "generate_config.py"
+        spec = importlib.util.spec_from_file_location("generate_config", path)
+        generate_config = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generate_config)
+        with patch.dict(os.environ, {"CMS_CONTEST_ID": "1",
+                                     "CMS_TELEGRAM_BOT_TOKEN": "token",
+                                     "CMS_TELEGRAM_CHAT_ID": "chat"},
+                        clear=True):
+            conf = generate_config.generate_supervisord_conf()
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read_string(conf)
+        started = {parser[section]["command"].split()[0]
+                   for section in parser.sections()
+                   if section.startswith("program:")}
+        # These three open no database session that could idle.
+        self.assertEqual(
+            started - {"cmsLogService", "cmsResourceService", "cmsWatchdog"},
+            IDLE_BOUND_PROGRAMS)
+
+
+class TestIdleBoundInRealPrograms(unittest.TestCase):
+    """The name a new process takes at import, and what it connects
+    with.
+
+    """
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+
+    def test_every_connection_path_of_a_service(self):
+        # Scenario: Every service connection starts with the idle bound
+        # As supervisord starts it: a path, the shard and the contest.
+        script = self.directory / "cmsEvaluationService"
+        script.write_text(SERVICE_SCRIPT)
+        self.assertEqual(
+            _run_python(str(self.directory), str(script), "0", "-c", "1"),
+            ["2min"] * 5)
+
+    def test_the_dump_export_of_aws(self):
+        # Scenario: The dump export of AWS gets no idle bound
+        # As exportjobs.export_argv runs cmscontrib.DumpExporter:
+        # "python -m" of a module in a package.
+        package = self.directory / "export_package"
+        package.mkdir()
+        (package / "__init__.py").write_text("")
+        (package / "exporter.py").write_text(EXPORT_SCRIPT)
+        self.assertEqual(
+            _run_python(str(self.directory), "-m", "export_package.exporter",
+                        "-c", "1"),
+            ["0"])
 
 
 class TestProgramName(unittest.TestCase):
@@ -528,6 +717,173 @@ class TestLockTimeoutOverrides(unittest.TestCase):
                           url.render_as_string(hide_password=False)):
             self.assertEqual(_custom_connection_settings("lock_timeout"),
                              ["9s"])
+
+
+class TestIdleTimeoutOverrides(unittest.TestCase):
+    """PGOPTIONS and the URL's options win over the idle default."""
+
+    def setUp(self):
+        _without_pgoptions(self)
+        _as_program(self, "cmsEvaluationService 0")
+
+    def test_pgoptions_and_the_urls_options_beat_the_default(self):
+        # Scenario: PGOPTIONS and the URL's options beat the idle default
+        os.environ["PGOPTIONS"] = \
+            "-c idle_in_transaction_session_timeout=5000"
+        self.assertEqual(_custom_connection_settings(
+            "idle_in_transaction_session_timeout"), ["5s"])
+        url = make_url(config.database.url).update_query_dict(
+            {"options": "-c idle_in_transaction_session_timeout=9000"})
+        with patch.object(config.database, "url",
+                          url.render_as_string(hide_password=False)):
+            self.assertEqual(_custom_connection_settings(
+                "idle_in_transaction_session_timeout"), ["9s"])
+
+    def test_the_kill_switch_turns_off_both_bounds(self):
+        # Scenario: The kill switch turns off both bounds
+        names = ("lock_timeout", "idle_in_transaction_session_timeout")
+        with patch.object(config.database, "url",
+                          with_kill_switch(config.database.url)):
+            self.assertEqual(_custom_connection_settings(*names), ["0", "0"])
+            switched = create_engine(
+                with_connection_defaults(make_url(config.database.url)))
+        self.addCleanup(switched.dispose)
+        with switched.connect() as connection:
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertEqual(connection.execute(
+                        text("SHOW " + name)).scalar_one(), "0")
+
+
+def _with_a_short_idle_bound(url: URL) -> URL:
+    """Return url with the CMS defaults and a 1 s idle bound, which its
+    options set over any other.
+
+    """
+    return with_connection_defaults(url.update_query_dict(
+        {"options": "-c idle_in_transaction_session_timeout=1000"}))
+
+
+# Longer than the bound of _with_a_short_idle_bound.
+IDLE_PAUSE_S = 2
+
+TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(3941)")
+TAKE_LOCK = text("SELECT pg_advisory_xact_lock(3941)")
+
+
+class TestTheIdleBoundFires(unittest.TestCase):
+    """What the sync engine does after PostgreSQL ends an idle
+    session.
+
+    """
+
+    def setUp(self):
+        self.idle_engine = create_engine(
+            _with_a_short_idle_bound(make_url(config.database.url)))
+        self.addCleanup(self.idle_engine.dispose)
+
+    def _lock_is_free(self) -> bool:
+        with engine.connect() as connection:
+            return connection.execute(TRY_LOCK).scalar_one()
+
+    def test_the_lock_of_an_idle_transaction_is_released(self):
+        # Scenario: An idle transaction is ended and its locks are released
+        session = Session(self.idle_engine)
+        session.execute(TAKE_LOCK)
+        self.assertFalse(self._lock_is_free())
+        time.sleep(IDLE_PAUSE_S)
+        self.assertTrue(self._lock_is_free())
+        # The close sends a rollback, which finds the connection gone.
+        with self.assertRaises(DBAPIError):
+            session.close()
+
+    def _check_the_next_session_works(self, next_call: str) -> None:
+        """Kill an idle session, then use it and a new one.
+
+        next_call: the method that finds the connection gone.
+
+        """
+        with Session(self.idle_engine) as session:
+            session.execute(text("SELECT 1"))
+            time.sleep(IDLE_PAUSE_S)
+            with self.assertRaises(DBAPIError) as caught:
+                if next_call == "execute":
+                    session.execute(text("SELECT 1"))
+                else:
+                    session.commit()
+            self.assertTrue(is_disconnect(caught.exception))
+            session.rollback()
+            self.assertEqual(
+                session.execute(text("SELECT 1")).scalar_one(), 1)
+        with Session(self.idle_engine) as new_session:
+            self.assertEqual(
+                new_session.execute(text("SELECT 1")).scalar_one(), 1)
+
+    def test_the_next_session_works_after_a_statement_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        self._check_the_next_session_works("execute")
+
+    def test_the_next_session_works_after_a_commit_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        self._check_the_next_session_works("commit")
+
+    def test_the_exit_of_session_gen_after_a_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        records: list[logging.LogRecord] = []
+        handler = logging.Handler(logging.WARNING)
+        handler.emit = records.append
+        logger = logging.getLogger("cms.db.connect_options")
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+        with patch("cms.db.session.Session",
+                   sessionmaker(self.idle_engine)):
+            with SessionGen() as session:
+                session.execute(text("SELECT 1"))
+                time.sleep(IDLE_PAUSE_S)
+            self.assertLessEqual(len(records), 1)
+            with SessionGen() as session:
+                self.assertEqual(
+                    session.execute(text("SELECT 1")).scalar_one(), 1)
+
+
+class TestTheIdleBoundFiresOnTheAsyncEngine(unittest.IsolatedAsyncioTestCase):
+    """The same on the async engine (psycopg 3)."""
+
+    async def asyncSetUp(self):
+        self.idle_engine = create_async_engine(
+            _with_a_short_idle_bound(_async_database_url()))
+        self.addAsyncCleanup(self.idle_engine.dispose)
+
+    async def _check_the_next_session_works(self, next_call: str) -> None:
+        """Kill an idle session, then use it and a new one.
+
+        next_call: the method that finds the connection gone.
+
+        """
+        async with AsyncSession(self.idle_engine) as session:
+            await session.execute(text("SELECT 1"))
+            await asyncio.sleep(IDLE_PAUSE_S)
+            with self.assertRaises(DBAPIError) as caught:
+                if next_call == "execute":
+                    await session.execute(text("SELECT 1"))
+                else:
+                    await session.commit()
+            self.assertTrue(is_disconnect(caught.exception))
+            await session.rollback()
+            self.assertEqual(
+                (await session.execute(text("SELECT 1"))).scalar_one(), 1)
+        async with AsyncSession(self.idle_engine) as new_session:
+            self.assertEqual(
+                (await new_session.execute(text("SELECT 1"))).scalar_one(), 1)
+
+    async def test_the_next_session_works_after_a_statement_found_the_kill(
+            self):
+        # Scenario: The next session of a service works after an idle kill
+        await self._check_the_next_session_works("execute")
+
+    async def test_the_next_session_works_after_a_commit_found_the_kill(self):
+        # Scenario: The next session of a service works after an idle kill
+        await self._check_the_next_session_works("commit")
 
 
 class TestTheLockTimeoutFires(unittest.TestCase):
