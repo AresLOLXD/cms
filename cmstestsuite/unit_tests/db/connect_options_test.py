@@ -19,11 +19,17 @@
 """Tests for cms.db.connect_options, the connection defaults (#39)."""
 
 import asyncio
+import configparser
+import importlib.util
 import os
 import socket
+import subprocess
 import sys
+import tempfile
+import textwrap
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, text
@@ -35,8 +41,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from cms.conf import config
 from cms.db import custom_psycopg2_connection, engine
 from cms.db.async_session import _async_database_url, async_engine
-from cms.db.connect_options import LIBPQ_DEFAULTS, PROGRAM_NAME, \
-    describe_error, is_disconnect, program_name, sqlstate, \
+from cms.db.connect_options import IDLE_BOUND_PROGRAMS, LIBPQ_DEFAULTS, \
+    PROGRAM_NAME, describe_error, is_disconnect, program_name, sqlstate, \
     with_connection_defaults
 from cms.db.fsobject import LargeObject
 
@@ -113,6 +119,94 @@ def _custom_connection_settings(*names: str) -> list[str]:
         return _show(connection, *names)
     finally:
         connection.close()
+
+
+def _as_program(test: unittest.TestCase, name: str) -> None:
+    """Make connect_options see the program name for the rest of test."""
+    patcher = patch("cms.db.connect_options.PROGRAM_NAME", name)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
+def _run_python(directory: str, *args: str) -> list[str]:
+    """Run a new Python in directory, without PGOPTIONS.
+
+    directory: the working directory of the child.
+    args: the command line of the child, after the interpreter.
+
+    return: the lines the child printed.
+
+    raise (AssertionError): if the child fails.
+
+    """
+    env = {key: value for key, value in os.environ.items()
+           if key != "PGOPTIONS"}
+    result = subprocess.run(
+        [sys.executable, *args], cwd=directory, env=env,
+        capture_output=True, text=True, timeout=60)
+    if result.returncode != 0:
+        raise AssertionError("the child failed:\n" + result.stderr)
+    return result.stdout.splitlines()
+
+
+# What a service prints: the idle bound on every connection path. The
+# green connection comes last: green mode cannot be used for large
+# objects.
+SERVICE_SCRIPT = textwrap.dedent("""\
+    import asyncio
+
+    from sqlalchemy import text
+
+    from cms.db import async_engine, custom_psycopg2_connection, engine
+    from cms.db.fsobject import LargeObject
+
+    SHOW = "SHOW idle_in_transaction_session_timeout"
+
+
+    def show(connection):
+        cursor = connection.cursor()
+        cursor.execute(SHOW)
+        print(cursor.fetchone()[0])
+        cursor.close()
+
+
+    async def show_async():
+        async with async_engine.connect() as connection:
+            print((await connection.execute(text(SHOW))).scalar_one())
+        await async_engine.dispose()
+
+
+    def show_custom():
+        connection = custom_psycopg2_connection()
+        show(connection)
+        connection.close()
+
+
+    with engine.connect() as connection:
+        print(connection.execute(text(SHOW)).scalar_one())
+    asyncio.run(show_async())
+    show_custom()
+    large_object = LargeObject(0, "wb")
+    show(large_object._conn)
+    large_object.close()
+    LargeObject.unlink(large_object.loid)
+
+    from cms.io.PsycoGevent import make_psycopg_green
+    make_psycopg_green()
+    show_custom()
+    """)
+
+
+# What the dump export prints, run as AWS runs it.
+EXPORT_SCRIPT = textwrap.dedent("""\
+    from sqlalchemy import text
+
+    from cms.db import engine
+
+    with engine.connect() as connection:
+        print(connection.execute(
+            text("SHOW idle_in_transaction_session_timeout")).scalar_one())
+    """)
 
 
 def _database_over_tcp() -> bool:
@@ -290,6 +384,94 @@ class TestWithConnectionDefaults(unittest.TestCase):
             "keepalives_interval": "75", "keepalives_count": "9",
             "tcp_user_timeout": "0",
             "options": "-c lock_timeout=30000 -c lock_timeout=0"})
+
+
+class TestIdleBoundDefault(unittest.TestCase):
+    """Which programs get the idle bound in their options (#39)."""
+
+    def setUp(self):
+        _without_pgoptions(self)
+
+    @staticmethod
+    def _options() -> str:
+        return with_connection_defaults(
+            make_url("postgresql+psycopg2://u@h/db")).query["options"]
+
+    def test_every_service_gets_the_bound(self):
+        # Scenario: Every service connection starts with the idle bound
+        for name in ("cmsContestWebServer", "cmsAdminWebServer",
+                     "cmsEvaluationService", "cmsScoringService",
+                     "cmsProxyService", "cmsWorker", "cmsTelegramBot",
+                     "cmsEvaluationService 0"):
+            with self.subTest(name=name), \
+                    patch("cms.db.connect_options.PROGRAM_NAME", name):
+                self.assertEqual(
+                    self._options(),
+                    "-c lock_timeout=30000 "
+                    "-c idle_in_transaction_session_timeout=120000")
+
+    def test_a_command_line_tool_gets_no_idle_bound(self):
+        # Scenario: A command line tool gets no idle bound
+        for name in ("cmsCleanFiles", "cmsImportContest", "cmsRemoveContest",
+                     ""):
+            with self.subTest(name=name), \
+                    patch("cms.db.connect_options.PROGRAM_NAME", name):
+                self.assertEqual(self._options(), "-c lock_timeout=30000")
+
+    def test_the_set_matches_the_services_that_docker_starts(self):
+        # Scenario: Every service connection starts with the idle bound
+        path = Path(__file__).parents[3] / "docker" / "generate_config.py"
+        spec = importlib.util.spec_from_file_location("generate_config", path)
+        generate_config = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generate_config)
+        with patch.dict(os.environ, {"CMS_CONTEST_ID": "1",
+                                     "CMS_TELEGRAM_BOT_TOKEN": "token",
+                                     "CMS_TELEGRAM_CHAT_ID": "chat"},
+                        clear=True):
+            conf = generate_config.generate_supervisord_conf()
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read_string(conf)
+        started = {parser[section]["command"].split()[0]
+                   for section in parser.sections()
+                   if section.startswith("program:")}
+        # These three open no database session that could idle.
+        self.assertEqual(
+            started - {"cmsLogService", "cmsResourceService", "cmsWatchdog"},
+            IDLE_BOUND_PROGRAMS)
+
+
+class TestIdleBoundInRealPrograms(unittest.TestCase):
+    """The name a new process takes at import, and what it connects
+    with.
+
+    """
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+
+    def test_every_connection_path_of_a_service(self):
+        # Scenario: Every service connection starts with the idle bound
+        # As supervisord starts it: a path, the shard and the contest.
+        script = self.directory / "cmsEvaluationService"
+        script.write_text(SERVICE_SCRIPT)
+        self.assertEqual(
+            _run_python(str(self.directory), str(script), "0", "-c", "1"),
+            ["2min"] * 5)
+
+    def test_the_dump_export_of_aws(self):
+        # Scenario: The dump export of AWS gets no idle bound
+        # As exportjobs.export_argv runs cmscontrib.DumpExporter:
+        # "python -m" of a module in a package.
+        package = self.directory / "export_package"
+        package.mkdir()
+        (package / "__init__.py").write_text("")
+        (package / "exporter.py").write_text(EXPORT_SCRIPT)
+        self.assertEqual(
+            _run_python(str(self.directory), "-m", "export_package.exporter",
+                        "-c", "1"),
+            ["0"])
 
 
 class TestProgramName(unittest.TestCase):
@@ -528,6 +710,27 @@ class TestLockTimeoutOverrides(unittest.TestCase):
                           url.render_as_string(hide_password=False)):
             self.assertEqual(_custom_connection_settings("lock_timeout"),
                              ["9s"])
+
+
+class TestIdleTimeoutOverrides(unittest.TestCase):
+    """PGOPTIONS and the URL's options win over the idle default."""
+
+    def setUp(self):
+        _without_pgoptions(self)
+        _as_program(self, "cmsEvaluationService 0")
+
+    def test_pgoptions_and_the_urls_options_beat_the_default(self):
+        # Scenario: PGOPTIONS and the URL's options beat the idle default
+        os.environ["PGOPTIONS"] = \
+            "-c idle_in_transaction_session_timeout=5000"
+        self.assertEqual(_custom_connection_settings(
+            "idle_in_transaction_session_timeout"), ["5s"])
+        url = make_url(config.database.url).update_query_dict(
+            {"options": "-c idle_in_transaction_session_timeout=9000"})
+        with patch.object(config.database, "url",
+                          url.render_as_string(hide_password=False)):
+            self.assertEqual(_custom_connection_settings(
+                "idle_in_transaction_session_timeout"), ["9s"])
 
 
 class TestTheLockTimeoutFires(unittest.TestCase):
