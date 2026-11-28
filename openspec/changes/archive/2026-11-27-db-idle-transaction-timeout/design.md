@@ -113,7 +113,7 @@ no idle-in-transaction error in the CMS and PostgreSQL logs, every submission
 ends in a final state, and scored p95, CWS p99 and drain time stay within the
 spread of earlier runs.
 
-### Result (2026-11-28, run 46098939845, `portable` profile)
+### Result (2026-11-28 UTC, run 46098939845, `portable` profile)
 
 Four pair runs of the finished branch (`0addffa7`) against upstream. The run is
 red because `analyze.py` crashed on one `docker stats` sample with no values
