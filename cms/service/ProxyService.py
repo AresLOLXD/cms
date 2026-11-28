@@ -2127,6 +2127,9 @@ class ProxyService(AsyncTriggeredService[ProxyOperation, ProxyExecutor]):
                         task.id, dataset.id)
 
             # max_score and/or extra_headers might have changed.
+            # No transaction stays idle meanwhile: PostgreSQL would end
+            # it (#39). The reads below start a new one.
+            session.commit()
             self._reinitialize_sync()
 
             for submission in task.submissions:
