@@ -1893,8 +1893,7 @@ class TestProxyServiceGroups(
         self.assertEqual(log, [])
 
     async def test_dataset_updated_survives_a_slow_reinitialization(self):
-        # Scenario: A slow ranking reinitialization does not lose the new
-        # scores
+        # Scenario: A slow ranking reinitialization does not lose the new scores  # noqa: E501
         service = await self.start()
         task_id = self.contest_a.tasks[0].id
         self.clear_requests()
