@@ -13,7 +13,7 @@
 
 ## 3. Docs and version
 
-- [ ] 3.1 Update `docs/contest-day.md` (the H3 row, the new kill-switch suffix, what an idle-in-transaction error means and which programs have the bound, the connection check printing the new value), its Spanish catalog and the `[database]` comment of `config/cms.sample.toml`; verify `docs/check_translations.py` passes and the suffix matches `KILL_SWITCH`
+- [x] 3.1 Update `docs/contest-day.md` (the H3 row, the new kill-switch suffix, what an idle-in-transaction error means and which programs have the bound, the connection check printing the new value), its Spanish catalog and the `[database]` comment of `config/cms.sample.toml`; verify `docs/check_translations.py` passes and the suffix matches `KILL_SWITCH`
 - [ ] 3.2 Bump the version to `1.6.dev0+omi.20`; verify with `grep version pyproject.toml`
 
 ## 4. Verify

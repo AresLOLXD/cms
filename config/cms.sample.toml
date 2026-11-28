@@ -76,9 +76,14 @@ TelegramBot = []
 # seconds), and fallback_application_name, the program's name. For
 # example, "...?keepalives_idle=60" changes only that one.
 # They also get options=-c lock_timeout=30000 (a statement waits at most
-# 30 s for a lock), followed by the PGOPTIONS environment variable and
-# the URL's own options, which win: "...?options=-c%20lock_timeout%3D0"
-# switches the lock limit off.
+# 30 s for a lock) and, in cmsContestWebServer, cmsAdminWebServer,
+# cmsEvaluationService, cmsScoringService, cmsProxyService, cmsWorker and
+# cmsTelegramBot, -c idle_in_transaction_session_timeout=120000
+# (PostgreSQL ends a session that stays idle in a transaction for more
+# than 120 s). The PGOPTIONS environment variable and the URL's own
+# options follow, and win:
+# "...?options=-c%20lock_timeout%3D0%20-c%20idle_in_transaction_session_timeout%3D0"
+# switches both limits off.
 url = "postgresql+psycopg2://cmsuser:your_password_here@localhost:5432/cmsdb"
 
 # Whether SQLAlchemy prints DB queries on stdout.
