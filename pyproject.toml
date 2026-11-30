@@ -74,6 +74,11 @@ testpaths = ["cmstestsuite/unit_tests"]
 # Dump every thread's traceback when a single test runs this long, so a
 # hang shows where it is stuck (the test keeps running).
 faulthandler_timeout = 120
+# Module regexes: only our code's warnings fail ("(\.|$)" excludes cms_rekarel).
+filterwarnings = [
+    'error::DeprecationWarning:(cms|cmscommon|cmscontrib|cmsranking|cmstestsuite)(\.|$)',
+    'error::sqlalchemy.exc.SAWarning:(cms|cmscommon|cmscontrib|cmsranking|cmstestsuite)(\.|$)',
+]
 
 [tool.uv]
 # Dependency cooldown: ignore package versions published less than a day
