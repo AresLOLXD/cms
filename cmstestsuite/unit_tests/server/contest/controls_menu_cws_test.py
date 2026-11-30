@@ -48,8 +48,9 @@ def navbar(html: str) -> str:
     return html[start:html.index('id="notifications"', start)]
 
 
-def logged_in_page(languages: int = 2, **params) -> str:
-    """Render the contest page of a logged in contestant."""
+def logged_in_page(languages: int = 2, template: str = "contest.html",
+                   **params) -> str:
+    """Render a contest page of a logged in contestant."""
     now = datetime(2026, 1, 1)
     params.setdefault("participation", SimpleNamespace(
         unrestricted=False, group=SimpleNamespace(per_user_time=None)))
@@ -58,11 +59,13 @@ def logged_in_page(languages: int = 2, **params) -> str:
         allow_registration=True))
     params.setdefault("user", SimpleNamespace(
         first_name="Ada", last_name="Lovelace", username="ada"))
+    params.setdefault("page", "overview")
+    params.setdefault("testing_enabled", False)
     return render_page(
-        "contest.html", languages=languages, now=now, utc=timezone.utc,
+        template, languages=languages, now=now, utc=timezone.utc,
         timezone=timezone.utc, current_phase_begin=now,
-        current_phase_end=now, actual_phase=0, page="overview",
-        testing_enabled=False, xsrf_form_html=XSRF, **params)
+        current_phase_end=now, actual_phase=0, xsrf_form_html=XSRF,
+        **params)
 
 
 class TestMenuOnThePages(unittest.TestCase):
@@ -77,17 +80,19 @@ class TestMenuOnThePages(unittest.TestCase):
         menu = the_menu(html)
 
         self.assertRegex(menu, r'<summary aria-label="Settings">\s*<svg ')
-        self.assertRegex(menu, r'(?s)<div class="controls_panel">.*'
+        self.assertRegex(menu, r'(?s)<div class="controls_panel vstack gap-2">.*'
                          r'id="theme".*id="lang".*action="/c/logout"')
+        self.assertEqual(
+            re.findall(r'<select id="(\w+)" class="form-select"', menu),
+            ["theme", "lang"])
         self.assertIn('onchange="utils.switch_lang()"', menu)
         form = re.search(r'<form[^>]*action="/c/logout"[^>]*method="POST"[^>]*>'
                          r'(.*?)</form>', menu, re.S)
         self.assertIn(XSRF, form.group(1))
         self.assertIn(">Logout</button>", form.group(1))
-        # the menu is the last pull-right item of the navbar, so the
-        # rightmost one
-        self.assertLess(navbar(html).index("controls_menu"),
-                        navbar(html).index("Logged in as"))
+        # the menu is the last item of the navbar, so the rightmost one
+        self.assertGreater(navbar(html).index("controls_menu"),
+                           navbar(html).index("Logged in as"))
 
     def test_logged_in_as_stays_in_the_navbar(self):
         # Scenario: A contest page of CWS

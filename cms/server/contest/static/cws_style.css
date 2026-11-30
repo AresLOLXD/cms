@@ -990,7 +990,7 @@ body > .controls_menu {
     top: calc(100% + 6px);
     right: 0;
     z-index: 1000;
-    width: 220px;
+    width: 250px;
     padding: 10px;
     border: 1px solid var(--muted);
     border-radius: 6px;

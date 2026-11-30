@@ -4,11 +4,9 @@
 {% endblock title %}
 {% block body %}
 
-<div class="span9">
+<div class="container py-5">
 
-<div class="page-header">
-    <h1>{% trans status_code=status_code %}Error {{ status_code }}{% endtrans %}</h1>
-</div>
+<h1 class="pb-2 mb-3 border-bottom">{% trans status_code=status_code %}Error {{ status_code }}{% endtrans %}</h1>
 
 <p>
 {% trans %}An error occured while the server was handling your request.{% endtrans %}

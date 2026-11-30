@@ -10,7 +10,7 @@ All groups ship together: the branch merges only when group 5 is done.
 
 - [x] 2.1 Take "before" screenshots of every CWS page, in both themes, wide and 375 px, to compare against in later groups; verify the files exist and show the Bootstrap 2 pages
 - [x] 2.2 Vendor Bootstrap 5.3.9, remove Bootstrap 2, its sprites, `cws_dark.css` and jQuery Migrate, and update packaging and license entries; verify with `vendored_libs_test.py` and `git grep` for the removed file names
-- [ ] 2.3 Move the page frame (base, navbar, side menu, grid, log in page, contest list, error page, corner menu) to Bootstrap 5; verify the scenarios "The current page is marked", "A failed log in" and "A phone" with template tests, and the controls-menu tests
+- [x] 2.3 Move the page frame (base, navbar, side menu, grid, log in page, contest list, error page, corner menu) to Bootstrap 5; verify the scenarios "The current page is marked", "A failed log in" and "A phone" with template tests, and the controls-menu tests
 - [x] 2.4 Prune `cws_style.css` to the CMS rules and tokens (decision 4) and replace the overlay tests; verify "CWS without scripts" and the token and contrast tests
 
 ## 3. Submissions and testing

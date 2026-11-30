@@ -162,7 +162,8 @@ class TestCwsPages(unittest.TestCase):
     def test_ended_contest_link_uses_a_class_not_a_literal_color(self):
         # Scenario: Contrast in every theme (the ended-contest link)
         html = contest_list_page()
-        self.assertEqual(html.count('class="ended"'), 1)
+        self.assertEqual(
+            len(re.findall(r'class="[^"]*\bended\b[^"]*"', html)), 1)
         found = []
         for template in TEMPLATES.rglob("*.html"):
             source = template.read_text(encoding="utf-8")

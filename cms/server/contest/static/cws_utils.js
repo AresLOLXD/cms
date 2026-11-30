@@ -314,7 +314,7 @@ CMS.CWSUtils.prototype.update_time = function(usaco_like_contest, timer = -1) {
     case +4:
         // Contest has already finished and analysis mode is either disabled
         // or finished.
-        $("#countdown_box").addClass("hidden");
+        $("#countdown_box").addClass("d-none");
         break;
     }
 };
