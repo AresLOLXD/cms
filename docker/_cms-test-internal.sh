@@ -4,6 +4,14 @@
 # (see main.yml and cms-test.sh): cmsuser's sudo is limited to isolate, so
 # nothing in here can chown it.
 
+# Two-phase grading for the functional tests only: "true" or "false".
+TEST_TWO_PHASE=${TEST_TWO_PHASE:-false}
+case "$TEST_TWO_PHASE" in
+    true|false) ;;
+    *) echo "TEST_TWO_PHASE must be true or false, got '$TEST_TWO_PHASE'" >&2
+       exit 1 ;;
+esac
+
 # The exact server and client builds, so that a CI log says what was tested.
 psql --host=testdb --username=postgres --no-psqlrc --tuples-only \
     --command='select version()'
@@ -83,6 +91,15 @@ UNIT_ASYNCIO=$?
 dropdb --host=testdb --username=postgres cmsdbfortesting
 createdb --host=testdb --username=postgres cmsdbfortesting
 cmsInitDB
+
+# The services and the test harness both read $CMS_CONFIG. The grep stops the
+# run if [global] was not found: it would pass in one phase and prove nothing.
+if [ "$TEST_TWO_PHASE" = true ]; then
+    sed '/^\[global\]$/a two_phase_evaluation = true' "$CMS_CONFIG" \
+        >/tmp/cms-two-phase.toml
+    export CMS_CONFIG=/tmp/cms-two-phase.toml
+    grep -qx 'two_phase_evaluation = true' "$CMS_CONFIG" || exit 1
+fi
 
 timeout --foreground --signal=INT --kill-after=60 "$FUNC_TIMEOUT" \
     cmsRunFunctionalTests -v --coverage codecov/functionaltests.xml

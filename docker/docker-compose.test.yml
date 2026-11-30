@@ -27,6 +27,8 @@ services:
       # - https://github.com/pytest-dev/pytest/issues/7443
       # - https://github.com/actions/runner/issues/241
       PYTEST_ADDOPTS: --color=yes
+      # "true" grades the functional tests in two phases.
+      TEST_TWO_PHASE: ${TEST_TWO_PHASE:-false}
     volumes:
       - "../codecov:/home/cmsuser/src/codecov"
     privileged: true
