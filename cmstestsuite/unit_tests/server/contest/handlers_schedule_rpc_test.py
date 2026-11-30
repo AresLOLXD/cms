@@ -31,10 +31,15 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import tornado.web
+
 from cms.server.contest.handlers.api import ApiSubmitHandler
 from cms.server.contest.handlers.tasksubmission import \
     SubmitHandler, UseTokenHandler
 from cms.server.contest.handlers.taskusertest import UserTestHandler
+from cms.server.contest.submission import TestingNotAllowed, \
+    UnacceptableSubmission, UnacceptableUserTest
+from cms.server.contest.tokening import UnacceptableToken
 
 
 async def wait_until(condition):
@@ -78,6 +83,8 @@ class TestHandlersAwaitTheirRpcs(unittest.IsolatedAsyncioTestCase):
         handler.sql_session = MagicMock()
         handler.get_task = MagicMock()
         handler.notify_success = MagicMock()
+        handler.notify_warning = MagicMock()
+        handler.notify_error = MagicMock()
         handler.contest_url = MagicMock()
         handler.redirect = MagicMock()
         handler.json = MagicMock()
@@ -131,6 +138,183 @@ class TestHandlersAwaitTheirRpcs(unittest.IsolatedAsyncioTestCase):
         await wait_until(lambda: new_submission.await_count)
 
         new_submission.assert_awaited_once_with(submission_id=42)
+
+    # The refusal tests also check that the patched check ran: a request
+    # refused earlier (e.g. by the contest phase) would send no RPC
+    # either, and would prove nothing.
+
+    async def test_refused_submission_sends_no_rpc(self):
+        handler = self.make_handler(SubmitHandler)
+        new_submission = AsyncMock()
+        handler.service.evaluation_service.new_submission = new_submission
+
+        with patch("cms.server.contest.handlers.tasksubmission."
+                   "accept_submission",
+                   side_effect=UnacceptableSubmission("subject", "text")) \
+                as accept:
+            handler.post("task")
+
+        accept.assert_called_once()
+        handler.notify_error.assert_called_once_with("subject", "text", None)
+        new_submission.assert_not_called()
+
+    async def test_refused_api_submission_sends_no_rpc(self):
+        handler = self.make_handler(ApiSubmitHandler)
+        new_submission = AsyncMock()
+        handler.service.evaluation_service.new_submission = new_submission
+
+        with patch("cms.server.contest.handlers.api.accept_submission",
+                   side_effect=UnacceptableSubmission("subject", "text")) \
+                as accept:
+            handler.post("task")
+
+        accept.assert_called_once()
+        handler.json.assert_called_once_with(
+            {"error": "subject", "details": "text"}, 422)
+        new_submission.assert_not_called()
+
+    async def test_refused_user_test_sends_no_rpc(self):
+        handler = self.make_handler(UserTestHandler)
+        new_user_test = AsyncMock()
+        handler.service.evaluation_service.new_user_test = new_user_test
+
+        with patch("cms.server.contest.handlers.taskusertest."
+                   "accept_user_test",
+                   side_effect=UnacceptableUserTest("subject", "text")) \
+                as accept:
+            handler.post("task")
+
+        accept.assert_called_once()
+        handler.notify_error.assert_called_once_with("subject", "text", None)
+        new_user_test.assert_not_called()
+
+    async def test_forbidden_user_test_sends_no_rpc(self):
+        handler = self.make_handler(UserTestHandler)
+        new_user_test = AsyncMock()
+        handler.service.evaluation_service.new_user_test = new_user_test
+
+        with patch("cms.server.contest.handlers.taskusertest."
+                   "accept_user_test",
+                   side_effect=TestingNotAllowed) as accept, \
+                self.assertRaises(tornado.web.HTTPError) as raised:
+            handler.post("task")
+
+        accept.assert_called_once()
+        self.assertEqual(raised.exception.status_code, 404)
+        new_user_test.assert_not_called()
+
+    async def test_disabled_testing_sends_no_rpc(self):
+        handler = self.make_handler(UserTestHandler)
+        handler.r_params["testing_enabled"] = False
+        new_user_test = AsyncMock()
+        handler.service.evaluation_service.new_user_test = new_user_test
+
+        with patch("cms.server.contest.handlers.taskusertest."
+                   "accept_user_test",
+                   return_value=MagicMock(id=7)) as accept, \
+                self.assertRaises(tornado.web.HTTPError) as raised:
+            handler.post("task")
+
+        accept.assert_not_called()
+        self.assertEqual(raised.exception.status_code, 404)
+        new_user_test.assert_not_called()
+
+    async def test_refused_token_sends_no_rpc(self):
+        handler = self.make_handler(UseTokenHandler)
+        handler.get_submission = MagicMock(return_value=MagicMock(id=42))
+        submission_tokened = AsyncMock()
+        handler.service.proxy_service.submission_tokened = submission_tokened
+
+        with patch("cms.server.contest.handlers.tasksubmission."
+                   "accept_token",
+                   side_effect=UnacceptableToken("subject", "text")) \
+                as accept:
+            handler.post("task", "1")
+
+        accept.assert_called_once()
+        handler.notify_error.assert_called_once_with("subject", "text")
+        submission_tokened.assert_not_called()
+
+    def record_commit_and_rpc(self, handler):
+        """Record the order of the commit and of the RPC call.
+
+        What counts is when the remote method is called: the coroutine
+        it returns only runs after post() has returned, so awaiting it
+        cannot show the order.
+
+        handler: a handler built by make_handler().
+
+        return (tuple): the list of "commit" and "rpc" events, the
+            list that is filled once the coroutine has run, and the
+            remote method to install on the service.
+
+        """
+        calls = []
+        ran = []
+
+        async def sent():
+            ran.append(True)
+
+        def remote(**kwargs):
+            calls.append("rpc")
+            return sent()
+
+        handler.sql_session.commit.side_effect = \
+            lambda: calls.append("commit")
+        return calls, ran, remote
+
+    async def test_submit_handler_commits_before_the_rpc(self):
+        handler = self.make_handler(SubmitHandler)
+        calls, ran, remote = self.record_commit_and_rpc(handler)
+        handler.service.evaluation_service.new_submission = remote
+
+        with patch("cms.server.contest.handlers.tasksubmission."
+                   "accept_submission", return_value=MagicMock(id=42)):
+            handler.post("task")
+        await wait_until(lambda: ran)
+
+        self.assertEqual(calls, ["commit", "rpc"])
+        self.assertTrue(ran)
+
+    async def test_api_submit_handler_commits_before_the_rpc(self):
+        handler = self.make_handler(ApiSubmitHandler)
+        calls, ran, remote = self.record_commit_and_rpc(handler)
+        handler.service.evaluation_service.new_submission = remote
+
+        with patch("cms.server.contest.handlers.api.accept_submission",
+                   return_value=MagicMock(id=42)):
+            handler.post("task")
+        await wait_until(lambda: ran)
+
+        self.assertEqual(calls, ["commit", "rpc"])
+        self.assertTrue(ran)
+
+    async def test_user_test_handler_commits_before_the_rpc(self):
+        handler = self.make_handler(UserTestHandler)
+        calls, ran, remote = self.record_commit_and_rpc(handler)
+        handler.service.evaluation_service.new_user_test = remote
+
+        with patch("cms.server.contest.handlers.taskusertest."
+                   "accept_user_test", return_value=MagicMock(id=7)):
+            handler.post("task")
+        await wait_until(lambda: ran)
+
+        self.assertEqual(calls, ["commit", "rpc"])
+        self.assertTrue(ran)
+
+    async def test_use_token_handler_commits_before_the_rpc(self):
+        handler = self.make_handler(UseTokenHandler)
+        handler.get_submission = MagicMock(return_value=MagicMock(id=42))
+        calls, ran, remote = self.record_commit_and_rpc(handler)
+        handler.service.proxy_service.submission_tokened = remote
+
+        with patch("cms.server.contest.handlers.tasksubmission."
+                   "accept_token"):
+            handler.post("task", "1")
+        await wait_until(lambda: ran)
+
+        self.assertEqual(calls, ["commit", "rpc"])
+        self.assertTrue(ran)
 
 
 class TestScheduleRpcOnContestHandlers(unittest.IsolatedAsyncioTestCase):
