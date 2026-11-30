@@ -356,11 +356,14 @@ class TestRunner:
         data_path = os.path.join(
             os.path.dirname(task_module.__file__),
             "data")
+        codenames = getattr(task_module, "testcase_codenames", None)
         for num, (input_file, output_file, public) \
                 in enumerate(task_module.test_cases):
             ipath = os.path.join(data_path, input_file)
             opath = os.path.join(data_path, output_file)
-            self.framework.add_testcase(task_id, num, ipath, opath, public)
+            codename = None if codenames is None else codenames[num]
+            self.framework.add_testcase(task_id, num, ipath, opath, public,
+                                        codename)
 
         self.task_id_map[name] = (task_id, task_module)
 

@@ -91,6 +91,7 @@ class AWSSubmissionViewRequest(GenericRequest):
         for outcome_tag, text_tag in zip(tags, text_tags):
             # Get evaluation text also.
             evaluations.append({
+                'codename': outcome_tag['id'].removeprefix("eval_outcome_"),
                 'outcome': outcome_tag.text.strip(),
                 'text': text_tag.text.strip(),
             })

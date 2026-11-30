@@ -24,6 +24,7 @@ import cmstestsuite.tasks.batch_and_output as batch_and_output
 import cmstestsuite.tasks.batch_dag as batch_dag
 import cmstestsuite.tasks.batch_fileio as batch_fileio
 import cmstestsuite.tasks.batch_fileio_managed as batch_fileio_managed
+import cmstestsuite.tasks.batch_screening as batch_screening
 import cmstestsuite.tasks.batch_stdio as batch_stdio
 import cmstestsuite.tasks.communication_fifoio_stubbed \
     as communication_fifoio_stubbed
@@ -41,7 +42,8 @@ import cmstestsuite.tasks.outputonly_comparator as outputonly_comparator
 import cmstestsuite.tasks.twosteps as twosteps
 import cmstestsuite.tasks.twosteps_comparator as twosteps_comparator
 from cmstestsuite.Test import CheckMemoryLimit, Test, CheckOverallScore, CheckCompilationFail, \
-    CheckTimeout, CheckTimeoutWall, CheckNonzeroReturn, CheckUserTestEvaluated
+    CheckTimeout, CheckTimeoutWall, CheckNonzeroReturn, CheckUserTestEvaluated, \
+    CheckScreeningEvaluations
 
 
 LANG_CPP = "C++11 / g++"
@@ -227,6 +229,26 @@ ALL_TESTS = [
          task=batch_dag, filenames=['incorrect-stdio.%l'],
          languages=(LANG_PYTHON3,),
          checks=[CheckOverallScore(0, 100)]),
+
+    # Two-phase (fail-fast screening) evaluation. Subtask 1 fails its
+    # screening on input 2, so two-phase skips its other testcase.
+
+    Test('half-correct-screening',
+         task=batch_screening, filenames=['half-correct-stdio.%l'],
+         languages=(LANG_PYTHON3,),
+         checks=[
+             CheckOverallScore(60, 100),
+             CheckScreeningEvaluations(
+                 {
+                     "s1-00-sample": (1.0, "Output is correct"),
+                     "s1-01-scr": (0.0, "Output isn't correct"),
+                     "s1-02-normal": (1.0, "Output is correct"),
+                     "s2-00-sample": (1.0, "Output is correct"),
+                     "s2-01-scr": (1.0, "Output is correct"),
+                     "s2-02-normal": (1.0, "Output is correct"),
+                 },
+                 skipped_with_two_phase={"s1-02-normal"}),
+         ]),
 
     # OutputOnly tasks
 
