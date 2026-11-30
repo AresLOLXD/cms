@@ -38,8 +38,9 @@ THEME_JS = importlib.resources.files("cms.server").joinpath(
 
 # Runs argv[1] (the script) against stubs and prints what the page would show.
 # Config (JSON, argv[2]): "stored" (value under cms.theme, or null),
-# "read_throws"/"write_throws", "has_select", "choices" (values picked in the
-# select, in order).
+# "read_throws"/"write_throws", "has_select", "system_dark" (the system prefers
+# dark at load), "no_match_media", "choices" (steps in order: a value picked in
+# the select, or "system:dark"/"system:light" for a system preference change).
 HARNESS = r"""
 const fs = require("fs");
 const vm = require("vm");
@@ -75,15 +76,39 @@ const localStorage = {
         delete store[key];
     },
 };
+const media = {
+    matches: cfg.system_dark,
+    listeners: {},
+    addEventListener(name, fn) {
+        if (name in this.listeners) throw new Error("added twice: " + name);
+        this.listeners[name] = fn;
+    },
+};
+const window = { localStorage };
+if (!cfg.no_match_media) {
+    window.matchMedia = (query) => {
+        if (query !== "(prefers-color-scheme: dark)") {
+            throw new Error("unexpected query: " + query);
+        }
+        return media;
+    };
+}
 vm.runInNewContext(fs.readFileSync(process.argv[1], "utf8"),
-                   { document, window: { localStorage } });
-const out = { early: attributes["data-theme"] || null };
+                   { document, window });
+const out = { early: attributes["data-theme"] || null,
+              early_bs: attributes["data-bs-theme"] || null };
 listeners.DOMContentLoaded();
 out.select_value = select.value;
 out.after_choices = cfg.choices.map((choice) => {
-    select.value = choice;
-    select.listeners.change();
+    if (choice.startsWith("system:")) {
+        media.matches = choice === "system:dark";
+        if (media.listeners.change) media.listeners.change();
+    } else {
+        select.value = choice;
+        select.listeners.change();
+    }
     return { theme: attributes["data-theme"] || null,
+             bs: attributes["data-bs-theme"] || null,
              stored: store["cms.theme"] || null };
 });
 console.log(JSON.stringify(out));
@@ -94,10 +119,12 @@ console.log(JSON.stringify(out));
 class TestThemeScript(unittest.TestCase):
 
     def run_script(self, stored=None, read_throws=False, write_throws=False,
-                   has_select=True, choices=()):
+                   has_select=True, system_dark=False, no_match_media=False,
+                   choices=()):
         config = {
             "stored": stored, "read_throws": read_throws,
             "write_throws": write_throws, "has_select": has_select,
+            "system_dark": system_dark, "no_match_media": no_match_media,
             "choices": list(choices)}
         result = subprocess.run(
             ["node", "-e", HARNESS, str(THEME_JS), json.dumps(config)],
@@ -106,8 +133,7 @@ class TestThemeScript(unittest.TestCase):
 
     def test_saved_dark_is_set_before_the_dom_is_ready(self):
         # Scenario: A saved dark choice with a light system
-        # (the attribute is read before DOMContentLoaded is fired; the
-        # system preference never enters the script)
+        # (the attribute is read before DOMContentLoaded is fired)
         self.assertEqual(self.run_script(stored="dark")["early"], "dark")
         self.assertEqual(self.run_script(stored="light")["early"], "light")
 
@@ -131,10 +157,10 @@ class TestThemeScript(unittest.TestCase):
         # (what is stored is what the early apply reads on the next page)
         out = self.run_script(choices=["dark", "light", "dark", "system"])
         self.assertEqual(out["after_choices"], [
-            {"theme": "dark", "stored": "dark"},
-            {"theme": "light", "stored": "light"},
-            {"theme": "dark", "stored": "dark"},
-            {"theme": None, "stored": None},
+            {"theme": "dark", "bs": "dark", "stored": "dark"},
+            {"theme": "light", "bs": "light", "stored": "light"},
+            {"theme": "dark", "bs": "dark", "stored": "dark"},
+            {"theme": None, "bs": "light", "stored": None},
         ])
 
     def test_a_page_without_the_select_still_applies_the_theme(self):
@@ -149,8 +175,62 @@ class TestThemeScript(unittest.TestCase):
         self.assertEqual(out["select_value"], "system")
         out = self.run_script(write_throws=True, choices=["dark", "system"])
         self.assertEqual(out["after_choices"], [
-            {"theme": "dark", "stored": None},
-            {"theme": None, "stored": None},
+            {"theme": "dark", "bs": "dark", "stored": None},
+            {"theme": None, "bs": "light", "stored": None},
+        ])
+
+    def test_bootstrap_theme_is_set_before_the_dom_is_ready(self):
+        # Scenario: System prefers dark
+        # Scenario: System prefers light or nothing
+        # Scenario: A saved dark choice with a light system
+        for stored, system_dark, expected in (
+                ("dark", False, "dark"), ("dark", True, "dark"),
+                ("light", False, "light"), ("light", True, "light"),
+                (None, False, "light"), (None, True, "dark")):
+            with self.subTest(stored=stored, system_dark=system_dark):
+                out = self.run_script(stored=stored, system_dark=system_dark)
+                self.assertEqual(out["early_bs"], expected)
+
+    def test_the_page_follows_a_system_change(self):
+        # Scenario: The system preference changes while a page is open
+        out = self.run_script(choices=["system:dark", "system:light"])
+        self.assertEqual(out["after_choices"], [
+            {"theme": None, "bs": "dark", "stored": None},
+            {"theme": None, "bs": "light", "stored": None},
+        ])
+
+    def test_a_choice_ignores_system_changes(self):
+        # Scenario: Choosing Dark or Light (whatever the system prefers)
+        out = self.run_script(stored="light", choices=["system:dark"])
+        self.assertEqual(out["after_choices"], [
+            {"theme": "light", "bs": "light", "stored": "light"},
+        ])
+
+    def test_system_takes_the_current_preference(self):
+        # Scenario: Choosing System
+        # (dark at load and light at the end, so a value kept since the load
+        # would show)
+        out = self.run_script(
+            system_dark=True,
+            choices=["dark", "system:dark", "system:light", "system"])
+        self.assertEqual(out["after_choices"][-1],
+                         {"theme": None, "bs": "light", "stored": None})
+
+    def test_a_choice_that_cannot_be_saved_survives_a_system_change(self):
+        # Scenario: Local storage is unavailable
+        out = self.run_script(write_throws=True,
+                              choices=["dark", "system:light"])
+        self.assertEqual(out["after_choices"][-1],
+                         {"theme": "dark", "bs": "dark", "stored": None})
+
+    def test_without_match_media_system_is_light(self):
+        # Scenario: System prefers light or nothing
+        out = self.run_script(no_match_media=True,
+                              choices=["dark", "system"])
+        self.assertEqual(out["early_bs"], "light")
+        self.assertEqual(out["after_choices"], [
+            {"theme": "dark", "bs": "dark", "stored": "dark"},
+            {"theme": None, "bs": "light", "stored": None},
         ])
 
 

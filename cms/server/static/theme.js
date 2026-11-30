@@ -18,8 +18,10 @@
 /* Light/dark theme: the choice (light, dark or system) is kept in
  * localStorage under "cms.theme" and shown as data-theme on <html>;
  * with "system" the attribute is absent and the CSS media query decides.
+ * Bootstrap 5.3 reads data-bs-theme instead, which is always "light" or
+ * "dark": with "system" it holds the system preference and follows it.
  *
- * Load it synchronously in <head>, so the attribute is set before the body
+ * Load it synchronously in <head>, so the attributes are set before the body
  * is painted. The page may have a <select id="theme"> with the options
  * system, light and dark, which this script wires.
  *
@@ -32,6 +34,10 @@
 
     var KEY = "cms.theme";
     var root = document.documentElement;
+    var systemDark = window.matchMedia
+        ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    // The choice applied to this page; storage may not hold it.
+    var current;
 
     // Every storage access may throw (blocked storage, private mode).
     function readChoice() {
@@ -56,14 +62,28 @@
     }
 
     function apply(choice) {
+        var shown = choice;
+        current = choice;
         if (choice === "system") {
             root.removeAttribute("data-theme");
+            shown = systemDark && systemDark.matches ? "dark" : "light";
         } else {
             root.setAttribute("data-theme", choice);
         }
+        root.setAttribute("data-bs-theme", shown);
     }
 
     apply(readChoice());
+
+    // shortcut: Safari < 14 has no addEventListener here and sees a system
+    // change only on reload; add addListener if it must follow it live.
+    if (systemDark && systemDark.addEventListener) {
+        systemDark.addEventListener("change", function () {
+            if (current === "system") {
+                apply(current);
+            }
+        });
+    }
 
     document.addEventListener("DOMContentLoaded", function () {
         var select = document.getElementById("theme");

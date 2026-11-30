@@ -4,7 +4,7 @@ All groups ship together: the branch merges only when group 5 is done.
 
 ## 1. Theme script
 
-- [ ] 1.1 Make `theme.js` set `data-bs-theme` and follow system changes (design decision 3), keeping the RWS copy identical; verify with `static_theme_js_test.py`, covering both color-theme scenarios about the system preference, and with the AWS and RWS theme tests
+- [x] 1.1 Make `theme.js` set `data-bs-theme` and follow system changes (design decision 3), keeping the RWS copy identical; verify with `static_theme_js_test.py`, covering both color-theme scenarios about the system preference, and with the AWS and RWS theme tests
 
 ## 2. Libraries and page frame
 
