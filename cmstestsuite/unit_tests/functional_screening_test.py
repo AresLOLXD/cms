@@ -128,6 +128,24 @@ class TestScreeningFunctionalHarness(unittest.TestCase):
             request.get_submission_info()["evaluations"],
             [{"codename": "s1-01-scr", "outcome": "0.0", "text": "t"}])
 
+    def test_submission_info_has_the_compilation_output(self):
+        from cmstestsuite.web.AWSRequests import AWSSubmissionViewRequest
+        request = AWSSubmissionViewRequest(mock.MagicMock(), 1, base_url="")
+        request.res_data = (
+            '<span id="submission_status">x</span>'
+            '<div id="compilation"><pre> a </pre><pre>b</pre></div>')
+        self.assertEqual(
+            request.get_submission_info()["compile_output"], "a\nb")
+
+    def test_user_test_info_has_the_status_and_compilation_output(self):
+        from cmstestsuite.web.AWSRequests import AWSUserTestViewRequest
+        request = AWSUserTestViewRequest(mock.MagicMock(), 1, base_url="")
+        request.res_data = (
+            '<span id="user_test_status"> x </span>'
+            '<div id="compilation"><pre> a </pre></div>')
+        self.assertEqual(request.get_user_test_info(),
+                         {"status": "x", "compile_output": "a"})
+
     def test_add_testcase_sends_the_given_codename(self):
         framework = self.framework_class()
         with mock.patch.object(self.framework_class, "admin_req") as req, \

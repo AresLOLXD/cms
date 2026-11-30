@@ -80,7 +80,7 @@ class AWSSubmissionViewRequest(GenericRequest):
         if tags:
             content = tags[0]
             info['compile_output'] = "\n".join(
-                [pre.text.strip() for pre in content.findAll("pre")])
+                [pre.text.strip() for pre in content.find_all("pre")])
         else:
             info['compile_output'] = None
 
@@ -130,11 +130,11 @@ class AWSUserTestViewRequest(GenericRequest):
         info = {}
 
         # Get user test status.
-        tag = soup.findAll(id="user_test_status")[0]
+        tag = soup.find_all(id="user_test_status")[0]
         info['status'] = tag.text.strip()
 
         # Get compilation text.
-        tags = soup.findAll(id="compilation")
+        tags = soup.find_all(id="compilation")
         if tags:
             content = tags[0]
             info['compile_output'] = content.pre.text.strip()
