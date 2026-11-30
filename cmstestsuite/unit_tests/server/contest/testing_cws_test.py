@@ -247,7 +247,10 @@ class TestDetails(unittest.TestCase):
         # Scenario: Details that cannot be loaded
         click = "document.on(click,.user_test_list tbody tr td.status " \
             ".details)"
-        body = "#user_test_detail.find(.modal-body)"
+        # every opening loads into a new element, so a late answer cannot
+        # replace the details shown now
+        body = "<div></div>.appendTo(#user_test_detail.find(.modal-body)" \
+            ".empty())"
         # the task and the number come from the table and the row of the link
         load = body + ".load(tasks/ID/tests/ID/details)"
         opened, loaded, failed = run_page_script(render_testing_page(), [

@@ -38,20 +38,23 @@ var TASK_LANGUAGES = {
 $(document).on("click", ".submission_list tbody tr td.status .details", function (event) {
     var submission_id = $(this).parent().parent().attr("data-submission");
     var modal = $("#submission_detail");
-    var modal_body = modal.find(".modal-body");
-    modal_body.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
-    modal_body.load(utils.contest_url("tasks", "{{ task.name }}", "submissions", submission_id, "details"), function(response, status, xhr) {
+    // A new element for each opening: .load() fills its target before any check
+    // can run, so a late answer must find an element that has left the page.
+    var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
+    content.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
+    content.load(utils.contest_url("tasks", "{{ task.name }}", "submissions", submission_id, "details"), function(response, status, xhr) {
         if(status != "success") {
             $(this).html("{% trans %}Error loading details, please refresh the page.{% endtrans %}");
             return;
         }
-        $(".score_details .subtask .subtask-head").click(function () {
+        var details = $(this);
+        details.find(".score_details .subtask .subtask-head").click(function () {
             $(this).parent().toggleClass("open");
         });
         // The score type's html has only CMS class names; each table scrolls sideways by itself.
-        $(".score_details table.testcase-list").addClass("table table-bordered table-striped")
+        details.find(".score_details table.testcase-list").addClass("table table-bordered table-striped")
             .wrap('<div class="table-responsive"></div>');
-        $(".score_details table.testcase-list tbody tr:not(.undefined) td.outcome").each(function () {
+        details.find(".score_details table.testcase-list tbody tr:not(.undefined) td.outcome").each(function () {
             $(this).html("<span class=\"outcome\">" + $(this).text() + "</span>");
         });
     });

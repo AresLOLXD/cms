@@ -140,7 +140,8 @@ const stub = (name) => new Proxy({ name }, { get(_, method) {
     if (method === "name") return name;
     if (method === "0") return "element of " + name;
     return (...args) => {
-        const plain = args.filter((a) => typeof a !== "function");
+        const plain = args.filter((a) => typeof a !== "function")
+            .map((a) => typeof a === "object" && a.name ? a.name : a);
         const full = `${name}.${method}(${plain.join(",")})`;
         calls.push(full);
         for (const a of args) if (typeof a === "function") handlers[full] = a;
@@ -209,7 +210,9 @@ def assert_dialog(test: unittest.TestCase, html: str, dialog_id: str,
 # The click on "details" of the submissions page, and what it then loads.
 DETAILS_CLICK = ("document.on(click,.submission_list tbody tr td.status "
                  ".details)")
-DETAILS_BODY = "#submission_detail.find(.modal-body)"
+# every opening loads into a new element, the only content of the dialog
+DETAILS_BODY = "<div></div>.appendTo(#submission_detail.find(.modal-body)" \
+    ".empty())"
 DETAILS_LOAD = DETAILS_BODY + ".load(tasks/sum/submissions/ID/details)"
 SUBTASK_HEADS = ".score_details .subtask .subtask-head"
 
@@ -340,11 +343,22 @@ class TestDetailsScript(unittest.TestCase):
         self.assertEqual(failed, ["body.html(Error loading details, please "
                                   "refresh the page.)"])
 
+    def test_an_answer_only_touches_the_details_it_fills(self):
+        # Scenario: Opening and closing submission details
+        # (with the new element of each opening, a late answer for a
+        # submission closed meanwhile cannot change the one shown now)
+        opened, loaded = self.open_details("success")
+
+        self.assertIn(DETAILS_BODY, opened)
+        self.assertGreater(len(loaded), 0)
+        self.assertEqual(
+            [call for call in loaded if not call.startswith("body.")], [])
+
     def test_loaded_subtasks_open_and_close(self):
         # Scenario: Expanding a subtask
         # (the arrow follows the "open" class in the stylesheet)
         loaded, clicked = self.open_details(
-            "success", [SUBTASK_HEADS + ".click()", "head"])[1:]
+            "success", ["body.find(%s).click()" % SUBTASK_HEADS, "head"])[1:]
 
         self.assertEqual(clicked, ["head.parent()",
                                    "head.parent().toggleClass(open)"])
@@ -355,7 +369,7 @@ class TestDetailsScript(unittest.TestCase):
         # screen scrolls by itself)
         loaded = self.open_details("success")[1]
 
-        table = ".score_details table.testcase-list"
+        table = "body.find(.score_details table.testcase-list)"
         classes = table + ".addClass(table table-bordered table-striped)"
         self.assertIn(classes, loaded)
         self.assertIn(classes + '.wrap(<div class="table-responsive"></div>)',

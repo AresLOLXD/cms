@@ -23,9 +23,11 @@ $(document).on("click", ".user_test_list tbody tr td.status .details", function 
     var task_id = $this.parent().parent().parent().parent().attr("data-task");
     var user_test_id = $this.parent().parent().attr("data-user-test");
     var modal = $("#user_test_detail");
-    var modal_body = modal.find(".modal-body");
-    modal_body.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
-    modal_body.load(utils.contest_url("tasks", task_id, "tests", user_test_id, "details"), function(response, status, xhr) {
+    // A new element for each opening: .load() fills its target before any check
+    // can run, so a late answer must find an element that has left the page.
+    var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
+    content.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
+    content.load(utils.contest_url("tasks", task_id, "tests", user_test_id, "details"), function(response, status, xhr) {
         if(status != "success") {
             $(this).html("{% trans %}Error loading details, please refresh the page.{% endtrans %}");
         }
