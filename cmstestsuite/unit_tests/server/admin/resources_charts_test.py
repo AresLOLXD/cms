@@ -94,6 +94,16 @@ class TestResourceCharts(unittest.TestCase):
             {"min": 400000, "max": 1000000,
              "ticks": [400000, 480000, 600000, 720000, 840000, 1000000]}])
 
+    def test_every_step_of_the_y_axes_is_drawn(self):
+        # Goal: the same tick steps. Chart.js drops the labels it finds
+        # too close unless told not to, and the panels are low.
+        shown = run(r"""
+        poll(1000, 500);
+        graphs().map(g => g.options.scales.y.ticks);
+        """)
+
+        self.assertEqual(shown, 3 * [{"autoSkip": False, "font": {"size": 9}}])
+
     def test_the_areas_are_stacked_and_static(self):
         # Goal: stacked filled areas without point markers, a legend on
         # the right; no animation and no tooltips.

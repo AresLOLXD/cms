@@ -58,7 +58,12 @@ function new_resource_chart(panel_id, labels, y_max, y_ticks)
             },
             scales: {
                 x: {type: "linear", ticks: {callback: format_chart_time}},
+                // Every tick is drawn: in a panel this low Chart.js would
+                // skip some, and they only fit with a small font.
+                // shortcut: a total just above the last step overlaps its
+                // label; drop that step if it gets hard to read.
                 y: {stacked: true, min: 0, max: y_max,
+                    ticks: {autoSkip: false, font: {size: 9}},
                     afterBuildTicks: ticks_at(y_ticks)}
             }
         }
