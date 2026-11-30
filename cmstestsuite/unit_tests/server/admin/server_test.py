@@ -46,10 +46,9 @@ from cmscommon.datetime import make_datetime
 class TestConstruction(unittest.TestCase):
     """AdminWebServer must be constructible without raising.
 
-    Regression test for a TypeError that used to be raised at startup
-    (WebService.__init__ tried to construct the old, WSGI-shaped
-    AWSAuthMiddleware(app) as auth_middleware(), which doesn't accept
-    zero arguments) -- see this sub-project's task 7 fix round 1.
+    Regression test: a TypeError used to be raised at startup, while
+    WebService.__init__ was setting up AWS's old, WSGI-shaped
+    authentication middleware.
 
     """
 
@@ -61,8 +60,7 @@ class TestConstruction(unittest.TestCase):
         cls.addClassCleanup(set_parse_body_config, ParseBodyConfig())
 
     def test_constructs_without_raising(self):
-        server = AdminWebServer(0)
-        self.assertIsNone(server.auth_handler)
+        AdminWebServer(0)
 
     def test_bounds_the_body_of_a_request(self):
         http_server = AdminWebServer(0)._http_server

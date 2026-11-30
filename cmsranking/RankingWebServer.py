@@ -29,7 +29,7 @@ import shutil
 import signal
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 
 import gevent
 from gevent.pywsgi import WSGIServer
@@ -458,8 +458,8 @@ class ImageHandler:
         response.status_code = 200
         response.mimetype = mimetype
         response.last_modified = \
-            datetime.utcfromtimestamp(os.path.getmtime(path))\
-                    .replace(microsecond=0)
+            datetime.fromtimestamp(os.path.getmtime(path), timezone.utc)\
+                    .replace(tzinfo=None, microsecond=0)
 
         # TODO check for If-Modified-Since and If-None-Match
 
@@ -485,8 +485,8 @@ class RootHandler:
         response.status_code = 200
         response.mimetype = "text/html"
         response.last_modified = \
-            datetime.utcfromtimestamp(os.path.getmtime(self.path))\
-                    .replace(microsecond=0)
+            datetime.fromtimestamp(os.path.getmtime(self.path), timezone.utc)\
+                    .replace(tzinfo=None, microsecond=0)
         # TODO check for If-Modified-Since and If-None-Match
         response.response = wrap_file(environ, open(self.path, 'rb'))
         response.direct_passthrough = True

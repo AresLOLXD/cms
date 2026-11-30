@@ -34,6 +34,7 @@ from cmstestsuite.unit_tests.databasemixin import DatabaseMixin
 
 from cms.db import Contest, RankingGroup
 from cms.server.admin.handlers.contest import ContestHandler
+from cmscommon.datetime import make_datetime
 
 
 class TestContestHandlerRankingGroup(DatabaseMixin, unittest.TestCase):
@@ -232,7 +233,7 @@ class TestContestHandlerRankingGroup(DatabaseMixin, unittest.TestCase):
         # Scenario: Moving a contest between groups that are not archived
         # A group whose archive_at is still in the future is not archived:
         # ProxyService gives most groups with contests such a default.
-        for archive_at in (None, datetime.utcnow() + timedelta(hours=1)):
+        for archive_at in (None, make_datetime() + timedelta(hours=1)):
             self.session.get(RankingGroup, self.group_id).archive_at = \
                 archive_at
             self.session.commit()

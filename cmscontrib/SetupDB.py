@@ -22,13 +22,14 @@ import getpass
 import logging
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from cms.db import Admin, Contest, Group, SessionGen, init_db
 from cmscommon.crypto import hash_password
+from cmscommon.datetime import make_datetime
 from cmscontrib.updaters.fork_multi_contest import \
     apply_fork_multi_contest_update
 from cmscontrib.updaters.fork_activity_intervals import \
@@ -130,7 +131,7 @@ def offer_sample_contest() -> bool:
     if answer.lower() != "y":
         return True
 
-    now = datetime.utcnow()
+    now = make_datetime()
     with SessionGen() as session:
         try:
             group = Group(

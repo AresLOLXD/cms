@@ -31,7 +31,7 @@ from sqlalchemy import text
 
 from cmstestsuite.unit_tests.databasemixin import DatabaseMixin
 
-from cms.db import Submission, SubmissionResult
+from cms.db import Contest, Submission, SubmissionResult
 
 
 class TestGetFromId(DatabaseMixin, unittest.TestCase):
@@ -84,6 +84,19 @@ class TestGetFromId(DatabaseMixin, unittest.TestCase):
         fetched = Submission.get_from_id(submission_id, self.session)
 
         self.assertIsNone(fetched)
+
+
+class TestConstructor(unittest.TestCase):
+
+    def test_unknown_constructor_argument_is_refused_by_set_attrs(self):
+        # SQLAlchemy's default constructor also raises TypeError, so the
+        # message is what tells that CMS's own __init__ is still in place.
+        # __init__ renames "set_attrs()" in the message to its own name.
+        with self.assertRaisesRegex(
+                TypeError,
+                r"Contest\.__init__\(\) got an unexpected keyword argument "
+                "'unknown_field'"):
+            Contest(name="c", description="d", unknown_field=1)
 
 
 if __name__ == "__main__":

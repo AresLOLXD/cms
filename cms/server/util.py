@@ -30,10 +30,12 @@ import asyncio
 import io
 import logging
 import os
+from collections.abc import Callable, Coroutine
 from functools import wraps
 from urllib.parse import quote, urlencode, urlsplit
 
 import typing
+from typing import Any
 
 from tornado.iostream import StreamClosedError
 from tornado.web import HTTPError, RequestHandler
@@ -323,26 +325,19 @@ class CommonRequestHandler(RequestHandler):
     async def prepare(self):
         """This method is executed at the beginning of each request.
 
-        If the service was configured with an auth handler (see
-        WebService's auth_handler attribute), it's consulted here,
-        before any handler-specific get()/post() runs: a False
-        return from its authenticate() coroutine aborts the request
-        with 403. It sees the real client IP, already resolved by
-        __init__().
-
-        It also stores the running event loop, which schedule_rpc()
+        It stores the running event loop, which schedule_rpc()
         submits its coroutines to.
 
         """
         super().prepare()
         self._loop = asyncio.get_running_loop()
-        auth_handler = getattr(self.service, "auth_handler", None)
-        if auth_handler is not None:
-            if not await auth_handler.authenticate(self):
-                raise HTTPError(403)
         self.set_header("Cache-Control", "no-cache, must-revalidate")
 
-    def schedule_rpc(self, remote_method, **kwargs):
+    def schedule_rpc(
+        self,
+        remote_method: Callable[..., Coroutine[Any, Any, object]],
+        **kwargs: object,
+    ) -> None:
         """Fire-and-forget a remote RPC.
 
         The remote-service client methods are coroutines, so calling

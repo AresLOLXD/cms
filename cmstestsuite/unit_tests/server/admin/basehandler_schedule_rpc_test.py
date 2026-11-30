@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""Regression test for BaseHandler.schedule_rpc().
+"""Regression test for CommonRequestHandler.schedule_rpc().
 
 AWS handler bodies run in an executor thread, and the remote-service
 client methods are coroutines. schedule_rpc() must actually run the

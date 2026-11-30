@@ -380,13 +380,14 @@ class FunctionalTestFramework:
         dataset_id = int(match.groups()[0])
         return dataset_id
 
-    def add_testcase(self, task_id, num, input_file, output_file, public):
+    def add_testcase(self, task_id, num, input_file, output_file, public,
+                     codename: str | None = None):
         files = [
             ('input', input_file),
             ('output', output_file),
         ]
         args = {}
-        args["codename"] = "%03d" % num
+        args["codename"] = "%03d" % num if codename is None else codename
         if public:
             args['public'] = '1'
         dataset_id = self.get_task_active_dataset_id(task_id)

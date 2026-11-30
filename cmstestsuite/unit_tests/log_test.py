@@ -74,12 +74,15 @@ class TestLogHandlerAcrossThreads(unittest.TestCase):
             self.logger.error("logged from an executor thread")
             finished.set()
 
-        threading.Thread(target=worker, daemon=True).start()
-        self.assertTrue(started.wait(5))
-        # ... so the executor thread has to wait for the lock.
-        self.assertFalse(finished.wait(0.3), "the worker did not have to wait")
-        # The event loop thread finishes emitting and releases the lock.
-        self.handler.release()
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+            self.assertTrue(started.wait(5))
+            # ... so the executor thread has to wait for the lock.
+            self.assertFalse(finished.wait(0.3),
+                             "the worker did not have to wait")
+        finally:
+            # The event loop thread finishes emitting and releases the lock.
+            self.handler.release()
         return finished
 
     def test_waiting_executor_thread_is_woken_up(self):

@@ -73,6 +73,57 @@ class CheckOverallScore(Check):
                                score, total))
 
 
+class CheckScreeningEvaluations(Check):
+    """Check the outcome and text of each testcase, with two-phase on or off.
+
+    The score is the same in both modes, so it cannot tell whether the
+    testcases of a group that failed its screening were skipped.
+
+    """
+
+    SKIPPED_TEXT = "Skipped after screening phase failure"
+
+    def __init__(self, expected: dict[str, tuple[float, str]],
+                 skipped_with_two_phase: set[str]):
+        """Store what the evaluations must be.
+
+        expected: for each codename, its outcome and a part of its text
+            when every testcase is evaluated.
+        skipped_with_two_phase: the codenames that two-phase evaluation
+            must skip instead.
+
+        """
+        # Taken here, when the tests are defined: calling the constructor
+        # of the singleton during a run would empty it.
+        self.framework = FunctionalTestFramework()
+        self.expected = expected
+        self.skipped_with_two_phase = skipped_with_two_phase
+
+    def check(self, result_info):
+        two_phase = self.framework.get_cms_config().get(
+            "global", {}).get("two_phase_evaluation", False)
+
+        evaluations = result_info['evaluations']
+        codenames = sorted(e['codename'] for e in evaluations)
+        if codenames != sorted(self.expected):
+            raise TestFailure("Expected the testcases %s, got %s" %
+                              (sorted(self.expected), codenames))
+
+        for evaluation in evaluations:
+            codename = evaluation['codename']
+            if two_phase and codename in self.skipped_with_two_phase:
+                outcome, text = 0.0, self.SKIPPED_TEXT
+            else:
+                outcome, text = self.expected[codename]
+            if float(evaluation['outcome']) != outcome \
+                    or text not in evaluation['text']:
+                raise TestFailure(
+                    "Testcase %s with two-phase %s: expected %g \"%s\", "
+                    "got %s \"%s\"" %
+                    (codename, "on" if two_phase else "off", outcome, text,
+                     evaluation['outcome'], evaluation['text']))
+
+
 class CheckCompilationFail(Check):
     def check(self, result_info):
         if 'Compilation failed' not in result_info['status']:

@@ -28,8 +28,11 @@ jobs:
     # than the server, so it needs a PGDG 19 pg_dump (PG_CLIENT_MAJOR), and the
     # minimum supported major (17) on trixie with Debian's own client, in the
     # same alpine variant as the bundled localdb.
+    # Only the noble job grades the functional tests in two phases, so that
+    # both grading modes run on every push without a third job.
     env:
       TEST_PG_VERSION: ${{ matrix.pg_version }}
+      TEST_TWO_PHASE: ${{ matrix.two_phase }}
 
     strategy:
       # A red job must not cancel the other one: it shows whether the failure
@@ -40,9 +43,11 @@ jobs:
           - base_image: "ubuntu:noble"
             pg_version: "19.0"
             pg_client_major: "19"
+            two_phase: "true"
           - base_image: "debian:trixie"
             pg_version: "17.12-alpine"
             pg_client_major: ""
+            two_phase: "false"
 
     steps:
       - uses: actions/checkout@v5

@@ -33,7 +33,7 @@ import requests
 
 from cms import TOKEN_MODE_FINITE
 from cms.service.ProxyService import encode_id
-from cmscommon.datetime import get_system_timezone
+from cmscommon.datetime import get_system_timezone, make_datetime
 from cmstestsuite import CONFIG, TestException
 from cmstestsuite.Test import TestFailure
 from cmstestsuite.Tests import ALL_LANGUAGES
@@ -218,7 +218,7 @@ class TestRunner:
         return: the id of the contest and the one of its main group.
 
         """
-        start_time = datetime.datetime.utcnow()
+        start_time = make_datetime()
         stop_time = start_time + datetime.timedelta(1, 0, 0)
         return self.framework.add_contest(
             name=name,
@@ -356,11 +356,14 @@ class TestRunner:
         data_path = os.path.join(
             os.path.dirname(task_module.__file__),
             "data")
+        codenames = getattr(task_module, "testcase_codenames", None)
         for num, (input_file, output_file, public) \
                 in enumerate(task_module.test_cases):
             ipath = os.path.join(data_path, input_file)
             opath = os.path.join(data_path, output_file)
-            self.framework.add_testcase(task_id, num, ipath, opath, public)
+            codename = None if codenames is None else codenames[num]
+            self.framework.add_testcase(task_id, num, ipath, opath, public,
+                                        codename)
 
         self.task_id_map[name] = (task_id, task_module)
 

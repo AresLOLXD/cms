@@ -34,6 +34,7 @@ the requests carry:
 
 """
 
+import copy
 import importlib.util
 import types
 import unittest
@@ -123,7 +124,11 @@ class TestFunctionalTestsSubmitPath(TxtLanguagePluginMixin, unittest.TestCase):
         from cmstestsuite.functionaltestframework import \
             FunctionalTestFramework
 
-        self.tests = Tests.ALL_TESTS
+        # Copies: submitting stores ids on the test, and ALL_TESTS is
+        # shared by the whole process.
+        self.tests = [copy.copy(test) for test in Tests.ALL_TESTS]
+        for test in self.tests:
+            test.submission_id, test.user_test_id = {}, {}
         self.sent = []
 
         def record(request):
@@ -168,3 +173,21 @@ class TestFunctionalTestsSubmitPath(TxtLanguagePluginMixin, unittest.TestCase):
         language = test.languages[0]
         test.submit(self.TASK_ID, self.USER_ID, language)
         self.assertEqual(self.sent[-1].data, {"language": language})
+
+    def test_shared_test_objects_are_not_modified(self):
+        from cmstestsuite import Tests
+        # Ids no other test writes, so earlier tests can't hide a change.
+        self.patch(mock.patch.object(
+            SubmitRequest, "get_submission_id",
+            return_value=mock.sentinel.submission_id))
+        self.patch(mock.patch.object(
+            SubmitUserTestRequest, "get_user_test_id",
+            return_value=mock.sentinel.user_test_id))
+        before = [(dict(t.submission_id), dict(t.user_test_id))
+                  for t in Tests.ALL_TESTS]
+        test = self.language_less_tests()[0]
+        test.submit(self.TASK_ID, self.USER_ID, None)
+        test.submit_user_test(self.TASK_ID, self.USER_ID, None)
+        self.assertEqual(
+            [(t.submission_id, t.user_test_id) for t in Tests.ALL_TESTS],
+            before)
