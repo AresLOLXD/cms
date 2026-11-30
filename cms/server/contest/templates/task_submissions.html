@@ -38,30 +38,24 @@ var TASK_LANGUAGES = {
 $(document).on("click", ".submission_list tbody tr td.status .details", function (event) {
     var submission_id = $(this).parent().parent().attr("data-submission");
     var modal = $("#submission_detail");
-    var modal_body = modal.children(".modal-body");
-    modal_body.html('<div class="loading"><img src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
+    var modal_body = modal.find(".modal-body");
+    modal_body.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
     modal_body.load(utils.contest_url("tasks", "{{ task.name }}", "submissions", submission_id, "details"), function(response, status, xhr) {
         if(status != "success") {
             $(this).html("{% trans %}Error loading details, please refresh the page.{% endtrans %}");
             return;
         }
-        $(".score_details .subtask .subtask-head").each(function () {
-            $(this).prepend("<i class=\"icon-chevron-right\"></i>");
-        });
         $(".score_details .subtask .subtask-head").click(function () {
             $(this).parent().toggleClass("open");
-            if ($(this).parent().hasClass("open")) {
-                $(this).children("i").removeClass("icon-chevron-right").addClass("icon-chevron-down");
-            } else {
-                $(this).children("i").removeClass("icon-chevron-down").addClass("icon-chevron-right");
-            }
         });
-        $(".score_details table.testcase-list").addClass("table table-bordered table-striped");
+        // The score type's html has only CMS class names; each table scrolls sideways by itself.
+        $(".score_details table.testcase-list").addClass("table table-bordered table-striped")
+            .wrap('<div class="table-responsive"></div>');
         $(".score_details table.testcase-list tbody tr:not(.undefined) td.outcome").each(function () {
             $(this).html("<span class=\"outcome\">" + $(this).text() + "</span>");
         });
     });
-    modal.modal("show");
+    bootstrap.Modal.getOrCreateInstance(modal[0]).show();
 });
 
 function is_status_terminal (status) {
@@ -402,15 +396,20 @@ $(document).ready(function () {
     submissions_download_allowed,
     true) }}
 
-<div class="modal fade hide wide" id="submission_detail">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">&#xD7;</button>
-        <h3>{% trans %}Submission details{% endtrans %}</h3>
-    </div>
-    <div class="modal-body">
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn" data-dismiss="modal">{% trans %}Close{% endtrans %}</a>
+{# tabindex: the dialog takes the focus, so the Escape key reaches it #}
+<div class="modal fade" id="submission_detail" tabindex="-1" aria-labelledby="submission_detail_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title fs-5" id="submission_detail_title">{% trans %}Submission details{% endtrans %}</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans %}Close{% endtrans %}"></button>
+            </div>
+            <div class="modal-body">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans %}Close{% endtrans %}</button>
+            </div>
+        </div>
     </div>
 </div>
 

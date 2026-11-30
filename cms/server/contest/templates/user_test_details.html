@@ -1,12 +1,12 @@
 
 
 {% if tr is not none and tr.evaluated() %}
-<h3>{% trans %}Evaluation outcome{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
-<pre>{{ tr.evaluation_text|format_status_text }}</pre>
+<h3 class="h5 mb-3">{% trans %}Evaluation outcome{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
+<pre class="bg-body-tertiary border rounded p-2 text-break">{{ tr.evaluation_text|format_status_text }}</pre>
 {% endif %}
 
 {% if tr is not none and tr.compiled() %}
-<h3>{% trans %}Compilation output{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
+<h3 class="h5 mb-3">{% trans %}Compilation output{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
 <table class="table table-bordered" style="table-layout: fixed;">
     <tbody>
         <tr>
@@ -35,11 +35,11 @@
     </tbody>
 </table>
 {% if tr.compilation_stdout is not none %}
-<h4>{% trans %}Standard output{% endtrans %}</h4>
-<pre>{{ tr.compilation_stdout }}</pre>
+<h4 class="h6">{% trans %}Standard output{% endtrans %}</h4>
+<pre class="bg-body-tertiary border rounded p-2 text-break">{{ tr.compilation_stdout }}</pre>
 {% endif %}
 {% if tr.compilation_stderr is not none %}
-<h4>{% trans %}Standard error{% endtrans %}</h4>
-<pre>{{ tr.compilation_stderr }}</pre>
+<h4 class="h6">{% trans %}Standard error{% endtrans %}</h4>
+<pre class="bg-body-tertiary border rounded p-2 text-break">{{ tr.compilation_stderr }}</pre>
 {% endif %}
 {% endif %}

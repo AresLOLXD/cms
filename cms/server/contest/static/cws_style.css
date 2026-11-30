@@ -491,79 +491,51 @@ td.token_rules p:last-child {
     background-color: hsla(var(--score-100), var(--alpha-total-hover));
 }
 
-/*** Submission details */
+/*** Submission details (the html of the score types has no Bootstrap classes) */
 
-#submission_detail .modal-body {
-    position: relative;
-    height: 400px;
-}
+/* Compiler and program output wraps instead of scrolling sideways. */
 
-#submission_detail .modal-body .loading {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 16px;
-    font-style: italic;
-    margin-top: -16px; /* half the height of the image */
-}
-
-#submission_detail .modal-body .loading img {
-    display: block;
-    height: 32px;
-    width: 32px;
-    margin: 0 auto 12px;
-}
-
-#submission_detail .modal-body {
-    overflow-y: scroll;
-}
-
-#submission_detail .modal-body h3 {
-    margin-bottom: 15px;
-}
-
-#submission_detail .modal-body h3:not(:first-of-type) {
-    margin-top: 30px;
-}
-
-#submission_detail .subtask.open {
-    margin-bottom: 20px;
+#submission_detail pre,
+#user_test_detail pre {
+    white-space: pre-wrap;
 }
 
 #submission_detail .subtask-head {
-    font-size: 16px;
-    line-height: 20px;
-    border: none;
-    border-radius: 5px;
-    background-color: var(--subtask-bg);
-    cursor: pointer;
-    height: 20px;
+    display: flex;
+    align-items: center;
     padding: 4px;
     margin-bottom: 10px;
+    border-radius: 5px;
+    background-color: var(--subtask-bg);
     box-shadow: 0 0 2px 2px var(--subtask-shadow) inset;
+    cursor: pointer;
 }
 
-#submission_detail .subtask.open .subtask-head {
-    margin-bottom: 15px;
+/* The arrow: two sides of a square, pointing right, or down when open. */
+
+#submission_detail .subtask-head::before {
+    content: "";
+    width: 0.5em;
+    height: 0.5em;
+    margin: 0 0.75em 0 0.25em;
+    border-style: solid;
+    border-color: currentColor;
+    border-width: 0.15em 0.15em 0 0;
+    transform: rotate(45deg);
 }
 
-#submission_detail .subtask .subtask-head i {
-    margin: 2px;
+#submission_detail .subtask.open .subtask-head::before {
+    transform: rotate(135deg);
 }
 
 #submission_detail .subtask .subtask-head .score {
-    float: right;
-    font-weight: bold;
-    display: inline-block;
+    margin-left: auto;
+    min-width: 20%;
+    padding: 0 8px;
     border-radius: 5px;
-    width: 20%;
+    font-weight: bold;
     text-align: center;
-    height: 24px;
-    margin-top: -2px;
-    margin-right: -2px;
-    line-height: 24px;
+    white-space: nowrap;
 }
 
 #submission_detail .subtask.undefined .subtask-head .score {
@@ -597,37 +569,10 @@ td.token_rules p:last-child {
     margin-bottom: 8px;
 }
 
-#submission_detail table.testcase-list {
-    table-layout: fixed;
-    width: 100%;
-}
-
-#submission_detail table.testcase-list thead th.idx {
-    width: 5%;
-}
-
-#submission_detail table.testcase-list thead th.outcome {
-    width: 15%;
-}
-
-#submission_detail table.testcase-list thead th.execution-time,
-#submission_detail table.testcase-list thead th.memory-used {
-    width: 100px;
-}
-
-#submission_detail table.testcase-list tbody tr:not(.undefined) td.outcome {
-    padding: 5px;
-}
-
 #submission_detail table.testcase-list tbody tr:not(.undefined) td.outcome .outcome {
-    display: inline-block;
-    width: 100%;
-    height: 24px;
-    line-height: 24px;
-    border-radius: 5px;
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
+    display: block;
     padding-left: 5px;
+    border-radius: 5px;
 }
 
 #submission_detail table.testcase-list tbody tr.correct td.outcome .outcome {
@@ -736,54 +681,6 @@ td.token_rules p:last-child {
 
 /** Test interface */
 
-.test_interface .nav-tabs li {
-    display: block;
-    width: 33%;
-}
-
-.test_interface .nav-tabs li a {
-    display: block;
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    text-align: center;
-}
-
-.test_interface .tab-content {
-    overflow: visible;
-}
-
-.submit_test {
-    margin-bottom: 20px;
-}
-
-.submit_test form {
-    margin-bottom: 0;
-}
-
-.submit_test .control-group {
-    margin-bottom: 0;
-}
-
-.submit_test .control-group:last-of-type {
-    margin-top: 10px;
-}
-
-.submit_test .control-label {
-    width: 100px;
-    padding-top: 4px;
-    margin-bottom: 4px;
-}
-
-.submit_test .controls {
-    margin-left: 110px;
-}
-
-.submit_test input[type="file"] {
-    height: auto;
-    line-height: 18px;
-}
-
 .user_test_list colgroup col.time,
 .user_test_list colgroup col.datetime {
     width: 1%;
@@ -813,16 +710,6 @@ td.token_rules p:last-child {
     width: 10%;
 }
 
-.user_test_list tbody tr td.no_user_tests {
-    font-style: italic;
-    text-align: center !important;
-}
-
-.user_test_list tbody tr td.time,
-.user_test_list tbody tr td.datetime {
-    white-space: nowrap;
-}
-
 .user_test_list tbody tr td.status .details {
     float: right;
     cursor: pointer;
@@ -832,44 +719,6 @@ td.token_rules p:last-child {
 .user_test_list tbody tr td.memory.undefined {
     color: var(--muted);
     white-space: nowrap;
-}
-
-.user_test_list tbody tr td.input,
-.user_test_list tbody tr td.output,
-.user_test_list tbody tr td.files {
-    padding: 3px;
-}
-
-.user_test_list tbody tr td.input .btn,
-.user_test_list tbody tr td.output .btn,
-.user_test_list tbody tr td.files .btn {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    white-space: nowrap;
-}
-
-#user_test_detail .modal-body {
-    position: relative;
-    height: 400px;
-}
-
-#user_test_detail .modal-body .loading {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 16px;
-    font-style: italic;
-    margin-top: -16px; /* half the height of the image */
-}
-
-#user_test_detail .modal-body .loading img {
-    display: block;
-    height: 32px;
-    width: 32px;
-    margin: 0 auto 12px;
 }
 
 /* Contest selection page */

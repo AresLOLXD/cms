@@ -16,8 +16,8 @@ All groups ship together: the branch merges only when group 5 is done.
 ## 3. Submissions and testing
 
 - [x] 3.1 Submissions page and macro (score summary, submit forms, list, score colors, download menu, token buttons); verify "A submission with several files" and "Scores in a striped, hovered table"
-- [ ] 3.2 Detail dialogs and subtask results with CSS arrows; verify the three detail dialog scenarios and "Expanding a subtask"
-- [ ] 3.3 Testing page (tabs, forms, test list, its download menu and dialog); verify "Changing tab" and "Opening user test details"
+- [x] 3.2 Detail dialogs and subtask results with CSS arrows; verify the three detail dialog scenarios and "Expanding a subtask"
+- [x] 3.3 Testing page (tabs, forms, test list, its download menu and dialog); verify "Changing tab" and "Opening user test details"
 
 ## 4. Other pages and notices
 

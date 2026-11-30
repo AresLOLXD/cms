@@ -18,11 +18,15 @@
 """Tests for the submissions page of CWS: the markup and the stylesheet.
 
 Nothing here renders a page in a browser; the tests read the rendered html
-and the CSS text.
+and the CSS text, and run the scripts of the page under node against a stub
+of jQuery that records what they do.
 
 """
 
+import json
 import re
+import shutil
+import subprocess
 import unittest
 from datetime import datetime
 from types import SimpleNamespace
@@ -32,6 +36,7 @@ from cms.db import SubmissionResult
 from cms.locale import DEFAULT_TRANSLATION
 from cmstestsuite.unit_tests.server.contest.controls_menu_cws_test import \
     XSRF, logged_in_page
+from cmstestsuite.unit_tests.server.contest.theme_cws_test import TEMPLATES
 from cmstestsuite.unit_tests.server.themecss import CWS_CSS, CWS_STATIC
 
 
@@ -116,6 +121,97 @@ def css_rules(css: str) -> list[tuple[list[str], dict[str, str]]]:
     return [([" ".join(s.split()) for s in selectors.split(",")],
              dict(re.findall(r"([\w-]+):\s*([^;]+);", body)))
             for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
+
+
+# Runs the inline script of a page (stdin: {"script", "steps"}) with a stub of
+# jQuery in which every call returns a new stub named after the whole chain,
+# such as "#user_test_detail.find(.modal-body).load(c/tasks/...)". It records
+# those names and keeps the functions passed to them. A step runs one of these
+# functions ([name, name of "this", arguments...]) or a function the script
+# declares as a global ([name, null, arguments...]); the output is, for each
+# step, the calls it made.
+HARNESS = r"""
+const vm = require("vm");
+const page = JSON.parse(require("fs").readFileSync(0, "utf8"));
+let calls = [];
+const handlers = {};
+const stub = (name) => new Proxy({ name }, { get(_, method) {
+    if (typeof method === "symbol") return undefined;
+    if (method === "name") return name;
+    if (method === "0") return "element of " + name;
+    return (...args) => {
+        const plain = args.filter((a) => typeof a !== "function");
+        const full = `${name}.${method}(${plain.join(",")})`;
+        calls.push(full);
+        for (const a of args) if (typeof a === "function") handlers[full] = a;
+        return stub(full);
+    };
+} });
+const utils = { contest_url: (...parts) => parts.map(
+    (p) => typeof p === "object" ? "ID" : p).join("/") };
+const context = {
+    $: (what) => stub(typeof what === "string" ? what : what.name || "window"),
+    document: { name: "document" }, window: {}, utils,
+    CMS: { CWSUtils: function () { return utils; } },
+    bootstrap: { Modal: { getOrCreateInstance: (element) => ({
+        show() { calls.push("show " + element); } }) } },
+    setTimeout: () => {}, setInterval: () => {},
+};
+vm.createContext(context);
+vm.runInContext(page.script, context);
+console.log(JSON.stringify(page.steps.map(([name, self, ...args]) => {
+    calls = [];
+    if (self === null) {
+        context[name](...args);
+    } else {
+        if (!handlers[name]) throw new Error("no handler: " + name);
+        handlers[name].apply({ name: self }, args);
+    }
+    return calls;
+})));
+"""
+
+
+def run_page_script(html: str, steps: list[list]) -> list[list[str]]:
+    """Run steps on the inline script of a page; see HARNESS."""
+    script = re.search(r"(?s)<script>\s*(.*?)</script>",
+                       html[:html.index("</head>")]).group(1)
+    result = subprocess.run(
+        ["node", "-e", HARNESS], capture_output=True, text=True, check=True,
+        input=json.dumps({"script": script, "steps": steps}))
+    return json.loads(result.stdout)
+
+
+def assert_dialog(test: unittest.TestCase, html: str, dialog_id: str,
+                  title: str) -> None:
+    """Check that a page has one Bootstrap 5 dialog that can be closed.
+
+    The tabindex lets the dialog take the focus: without it the Escape key
+    does not reach it.
+
+    """
+    test.assertEqual(html.count('id="%s"' % dialog_id), 1)
+    test.assertRegex(
+        html, r'<div class="modal fade" id="{0}" tabindex="-1" '
+        r'aria-labelledby="{0}_title" aria-hidden="true">\s*'
+        r'<div class="modal-dialog modal-lg modal-dialog-scrollable">\s*'
+        r'<div class="modal-content">\s*<div class="modal-header">\s*'
+        r'<h3 class="modal-title fs-5" id="{0}_title">{1}</h3>\s*'
+        r'<button type="button" class="btn-close" data-bs-dismiss="modal" '
+        r'aria-label="Close"></button>\s*</div>\s*'
+        r'<div class="modal-body">\s*</div>\s*<div class="modal-footer">\s*'
+        r'<button type="button" class="btn btn-secondary" '
+        r'data-bs-dismiss="modal">Close</button>\s*'
+        r'(?:</div>\s*){{3}}'.format(dialog_id, title))
+    test.assertNotRegex(html, r'data-bs-(keyboard|backdrop)')
+
+
+# The click on "details" of the submissions page, and what it then loads.
+DETAILS_CLICK = ("document.on(click,.submission_list tbody tr td.status "
+                 ".details)")
+DETAILS_BODY = "#submission_detail.find(.modal-body)"
+DETAILS_LOAD = DETAILS_BODY + ".load(tasks/sum/submissions/ID/details)"
+SUBTASK_HEADS = ".score_details .subtask .subtask-head"
 
 
 class TestDownloads(unittest.TestCase):
@@ -214,6 +310,88 @@ class TestScores(unittest.TestCase):
                          r'<td class="public_score score_0_100">')
         self.assertRegex(table_rows(pending),
                          r'<td class="public_score undefined">')
+
+
+@unittest.skipIf(shutil.which("node") is None, "node is not installed")
+class TestDetailsScript(unittest.TestCase):
+
+    def open_details(self, status: str, *steps: list) -> list[list[str]]:
+        return run_page_script(submissions_page(), [
+            [DETAILS_CLICK, "link", {}],
+            [DETAILS_LOAD, "body", "", status],
+            *steps])
+
+    def test_the_dialog_opens_over_the_list_while_it_loads(self):
+        # Scenario: Opening and closing submission details
+        opened = self.open_details("success")[0]
+
+        loading = [call for call in opened
+                   if call.startswith(DETAILS_BODY + ".html(")]
+        self.assertEqual(len(loading), 1)
+        self.assertRegex(loading[0], r'<div class="loading [^"]*">.*'
+                         r'loading\.gif.*loading\.\.\.</div>')
+        self.assertIn(DETAILS_LOAD, opened)
+        self.assertEqual(opened[-1], "show element of #submission_detail")
+
+    def test_details_that_cannot_be_loaded_say_so(self):
+        # Scenario: Details that cannot be loaded
+        failed = self.open_details("error")[1]
+
+        self.assertEqual(failed, ["body.html(Error loading details, please "
+                                  "refresh the page.)"])
+
+    def test_loaded_subtasks_open_and_close(self):
+        # Scenario: Expanding a subtask
+        # (the arrow follows the "open" class in the stylesheet)
+        loaded, clicked = self.open_details(
+            "success", [SUBTASK_HEADS + ".click()", "head"])[1:]
+
+        self.assertEqual(clicked, ["head.parent()",
+                                   "head.parent().toggleClass(open)"])
+        self.assertNotIn("prepend", " ".join(loaded))
+
+    def test_loaded_test_case_tables_scroll_by_themselves(self):
+        # Requirement: Pages fit narrow screens (a table wider than the
+        # screen scrolls by itself)
+        loaded = self.open_details("success")[1]
+
+        table = ".score_details table.testcase-list"
+        classes = table + ".addClass(table table-bordered table-striped)"
+        self.assertIn(classes, loaded)
+        self.assertIn(classes + '.wrap(<div class="table-responsive"></div>)',
+                      loaded)
+
+
+class TestDetailsDialog(unittest.TestCase):
+
+    def test_the_detail_dialogs_can_be_closed(self):
+        # Scenario: Opening and closing submission details
+        # (the test details dialog is in testing_cws_test)
+        assert_dialog(self, submissions_page(), "submission_detail",
+                      "Submission details")
+
+    def test_subtask_arrows_are_drawn_by_the_stylesheet(self):
+        # Scenario: Expanding a subtask
+        # Scenario: CWS chevrons and RWS ticks (CWS)
+        templates = [t for t in TEMPLATES.rglob("*.html")]
+        self.assertGreater(len(templates), 10)
+        self.assertEqual(
+            [t.name for t in templates
+             if "icon-" in t.read_text(encoding="utf-8")], [])
+        rules = {selector: declarations for selectors, declarations
+                 in css_rules(CWS_CSS.read_text(encoding="utf-8"))
+                 for selector in selectors}
+        closed = rules["#submission_detail .subtask-head::before"]
+        opened = rules["#submission_detail .subtask.open "
+                       ".subtask-head::before"]
+        # a pseudo-element with no text: nothing for a screen reader; two
+        # sides of a square, turned right when closed and down when open
+        self.assertEqual(closed["content"], '""')
+        self.assertEqual(closed["border-style"], "solid")
+        self.assertEqual(closed["border-color"], "currentColor")
+        self.assertEqual(closed["border-width"].split()[2:], ["0", "0"])
+        self.assertEqual(closed["transform"], "rotate(45deg)")
+        self.assertEqual(opened, {"transform": "rotate(135deg)"})
 
 
 class TestPage(unittest.TestCase):
