@@ -26,9 +26,8 @@ import uuid
 
 from sqlalchemy.dialects.postgresql import ARRAY, CIDR, INET, JSONB, OID, \
     UUID
-from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import \
-    class_mapper, object_mapper, ColumnProperty, RelationshipProperty
+    class_mapper, object_mapper, registry, ColumnProperty, RelationshipProperty
 from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlalchemy.orm.session import object_session
 from sqlalchemy.types import \
@@ -66,8 +65,9 @@ _TYPE_MAP = {
 }
 
 
-# this has an @as_declarative, but to ease type checking it's applied manually
-# after the class definition, only when not type-checking (i.e. at runtime).
+# this has an @as_declarative_base(), but to ease type checking it's applied
+# manually after the class definition, only when not type-checking (i.e. at
+# runtime).
 class Base:
     """Base class for all classes managed by SQLAlchemy. Extending the
     base class given by SQLAlchemy.
@@ -334,15 +334,15 @@ class Base:
                 "set_attrs() got an unexpected keyword argument '%s'" %
                 attrs.popitem()[0])
 
-# don't apply the decorator when type checking, as as_declarative doesn't have
-# enough type hints for pyright to consider it valid. This means that pyright
-# doesn't consider Base to be a valid base class, and thus all derived classes
-# will be missing the methods from Base.
+# don't apply the decorator when type checking, as as_declarative_base doesn't
+# have enough type hints for pyright to consider it valid. This means that
+# pyright doesn't consider Base to be a valid base class, and thus all derived
+# classes will be missing the methods from Base.
 if not typing.TYPE_CHECKING:
     # SQLAlchemy 2.0's registry.generate_base() no longer accepts a
     # constructor=None kwarg to keep Base's own __init__ (it always sets
     # __init__ = registry.constructor); restore our custom __init__
     # afterwards to preserve the previous behavior.
     _original_init = Base.__init__
-    Base = as_declarative(metadata=metadata)(Base)
+    Base = registry(metadata=metadata).as_declarative_base()(Base)
     Base.__init__ = _original_init

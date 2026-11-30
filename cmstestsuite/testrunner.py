@@ -33,7 +33,7 @@ import requests
 
 from cms import TOKEN_MODE_FINITE
 from cms.service.ProxyService import encode_id
-from cmscommon.datetime import get_system_timezone
+from cmscommon.datetime import get_system_timezone, make_datetime
 from cmstestsuite import CONFIG, TestException
 from cmstestsuite.Test import TestFailure
 from cmstestsuite.Tests import ALL_LANGUAGES
@@ -218,7 +218,7 @@ class TestRunner:
         return: the id of the contest and the one of its main group.
 
         """
-        start_time = datetime.datetime.utcnow()
+        start_time = make_datetime()
         stop_time = start_time + datetime.timedelta(1, 0, 0)
         return self.framework.add_contest(
             name=name,

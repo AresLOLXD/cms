@@ -22,7 +22,7 @@ import logging
 import os
 import sys
 import time
-from datetime import datetime, tzinfo
+from datetime import datetime, timezone, tzinfo
 import typing
 
 if typing.TYPE_CHECKING:
@@ -52,9 +52,10 @@ def make_datetime(timestamp: int | float | None = None) -> datetime:
 
     """
     if timestamp is None:
-        return datetime.utcnow()
+        aware = datetime.now(timezone.utc)
     else:
-        return datetime.utcfromtimestamp(timestamp)
+        aware = datetime.fromtimestamp(timestamp, timezone.utc)
+    return aware.replace(tzinfo=None)
 
 
 EPOCH = datetime(1970, 1, 1)

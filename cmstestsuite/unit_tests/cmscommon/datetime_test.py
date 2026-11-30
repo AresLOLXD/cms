@@ -16,16 +16,19 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""Tests for the time zone lookups of the datetime module."""
+"""Tests for the datetime module."""
 
+import time
 import unittest
-from datetime import timedelta, timezone
+import warnings
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from cmscommon import datetime as cms_datetime
-from cmscommon.datetime import get_system_timezone, get_timezone, local_tz
+from cmscommon.datetime import get_system_timezone, get_timezone, local_tz, \
+    make_datetime, make_timestamp
 
 LOGGER = "cmscommon.datetime"
 MEXICO_CITY = ZoneInfo("America/Mexico_City")
@@ -87,6 +90,21 @@ class TestGetSystemTimezone(unittest.TestCase):
 
         with patch.object(cms_datetime, "local_tz", zone):
             self.assertEqual(get_system_timezone(), "XYZ")
+
+
+class TestMakeDatetime(unittest.TestCase):
+
+    def test_make_datetime_returns_naive_utc_without_warnings(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            now = make_datetime()
+            epoch = make_datetime(0)
+            then = make_datetime(1_700_000_000.5)
+        self.assertIsNone(now.tzinfo)
+        self.assertEqual(epoch, datetime(1970, 1, 1))
+        self.assertEqual(then, datetime(2023, 11, 14, 22, 13, 20, 500000))
+        self.assertAlmostEqual(
+            make_timestamp(now), time.time(), delta=5)
 
 
 if __name__ == "__main__":
