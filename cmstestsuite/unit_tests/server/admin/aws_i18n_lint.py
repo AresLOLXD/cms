@@ -58,7 +58,7 @@ TEMPLATE_FILES = ["templates/" + name for name in aws_render.ALL_TEMPLATES]
 PYTHON_FILES = sorted(
     str(f.relative_to(ADMIN)) for f in ADMIN.rglob("*.py")
     if f.name != "__init__.py")
-# The vendored scripts (jq, prism) are not ours.
+# The vendored scripts (Chart.js, prism) are not ours.
 SCRIPT_FILES = ["static/aws_utils.js", "static/web_rpc.js"]
 ALL_FILES = TEMPLATE_FILES + PYTHON_FILES + SCRIPT_FILES
 

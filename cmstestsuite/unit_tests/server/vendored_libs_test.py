@@ -35,9 +35,8 @@ from pathlib import Path
 ROOT = Path(importlib.util.find_spec("cms").origin).parent.parent
 
 # path -> (version, license, text of the file that proves the version).
-# shortcut: the jqPlot stylesheet is not listed (it has no header), and
-# bootstrap.js carries no version, so its entry checks only the 2012
-# Twitter copyright of the 2.0.x line; update both by hand with the others.
+# shortcut: bootstrap.js carries no version, so its entry checks only the
+# 2012 Twitter copyright of the 2.0.x line; update it by hand with the others.
 VENDORED = {
     "cms/server/static/jq/jquery-3.7.1.min.js":
         ("3.7.1", "MIT", "jQuery v3.7.1"),
@@ -49,12 +48,8 @@ VENDORED = {
         ("2.0.4", "Apache-2.0", "Bootstrap v2.0.4"),
     "cms/server/contest/static/js/bootstrap.js":
         ("2.0.4", "Apache-2.0", "Copyright 2012 Twitter"),
-    "cms/server/admin/static/jq/jquery.jqplot.min.js":
-        ("1.0.9", "MIT or GPL-2.0", "jqplot 1.0.9"),
-    "cms/server/admin/static/jq/jqplot.dateAxisRenderer.min.js":
-        ("1.0.9", "MIT or GPL-2.0", "jqplot 1.0.9"),
-    "cms/server/admin/static/jq/jqplot.enhancedLegendRenderer.min.js":
-        ("1.0.9", "MIT or GPL-2.0", "jqplot 1.0.9"),
+    "cms/server/admin/static/chart.umd.min.js":
+        ("4.6.2", "MIT", "Chart.js v4.6.2"),
     "cms/server/admin/static/prism.js":
         ("1.30.0", "MIT", "PrismJS 1.30.0"),
     "cms/server/admin/static/prism.css":
