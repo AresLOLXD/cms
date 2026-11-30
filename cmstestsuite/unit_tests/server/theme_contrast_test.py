@@ -155,10 +155,8 @@ CWS_PAIRS = [
     ("text", "subtask-bg", "subtask header"),
 ]
 
-# CWS: the translucent score cells are drawn over the page.
-# shortcut: striped and hovered rows are Bootstrap's translucent layers, so the
-# cells are checked over the page only; add them once the submission tables
-# set their colors for those rows.
+# CWS: the translucent score cells are drawn over the page, in striped and
+# hovered rows too: cws_style.css removes Bootstrap's table layers from them.
 CWS_SCORE_HUES = ("score-0", "score-0-100", "score-100")
 CWS_SCORE_OPACITIES = ("alpha-public", "alpha-public-hover", "alpha-total",
                        "alpha-total-hover")

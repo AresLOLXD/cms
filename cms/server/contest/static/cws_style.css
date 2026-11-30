@@ -372,23 +372,6 @@ td.token_rules p:last-child {
 
 /*** Task score */
 
-.task_score_container {
-    display: flex;
-    justify-content: space-evenly;
-    font-weight: bold;
-}
-
-.task_score {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 0;
-}
-
-.task_score .score img {
-    margin-left: 5px;
-}
-
 .task_score.score_0 {
     background-color: hsla(var(--score-0), var(--alpha-public));
 }
@@ -409,40 +392,6 @@ td.token_rules p:last-child {
 .submission_list td.score_100 {
     color: var(--score-text);
 }
-
-/*** Submit a solution */
-
-#submit_solution {
-    margin-bottom: 20px;
-}
-
-#submit_solution form {
-    margin-bottom: 0;
-}
-
-#submit_solution .control-group {
-    margin-bottom: 0;
-}
-
-#submit_solution .control-group:last-of-type {
-    margin-top: 10px;
-}
-
-#submit_solution .control-label {
-    width: 100px;
-    padding-top: 4px;
-    margin-bottom: 4px;
-}
-
-#submit_solution .controls {
-    margin-left: 110px;
-}
-
-#submit_solution input[type="file"] {
-    height: auto;
-    line-height: 18px;
-}
-
 
 /*** Submissions table */
 
@@ -471,36 +420,19 @@ td.token_rules p:last-child {
     width: 10%;
 }
 
-.submission_list tbody tr td.no_submissions {
-    font-style: italic;
-    text-align: center !important;
-}
-
-.submission_list tbody tr td.time,
-.submission_list tbody tr td.datetime {
-    white-space: nowrap;
-}
-
 .submission_list tbody tr td.status .details {
-    float: right;
     cursor: pointer;
 }
 
-.submission_list tbody tr td.files,
-.submission_list tbody tr td.token {
-    padding: 3px;
-}
+/* Bootstrap paints striped (and state) rows with a translucent layer over the
+   cells: without it a score has the same color in every row. "tbody tr td"
+   outweighs its striped row selector. */
 
-.submission_list tbody tr td.files .btn,
-.submission_list tbody tr td.token .btn {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    white-space: nowrap;
-}
-
-.submission_list tbody tr td.token form {
-    display: inline;
+.submission_list tbody tr td.score_0,
+.submission_list tbody tr td.score_0_100,
+.submission_list tbody tr td.score_100 {
+    --bs-table-bg-type: transparent;
+    --bs-table-bg-state: transparent;
 }
 
 .submission_list td.public_score.undefined {
