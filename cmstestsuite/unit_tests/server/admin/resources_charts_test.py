@@ -95,18 +95,23 @@ class TestResourceCharts(unittest.TestCase):
              "ticks": [400000, 480000, 600000, 720000, 840000, 1000000]}])
 
     def test_every_step_of_the_y_axes_is_drawn(self):
-        # Goal: the same tick steps. Chart.js drops the labels it finds
-        # too close unless told not to, and the panels are low.
+        # Goal: the same tick steps, as whole numbers. Chart.js drops the
+        # labels it finds too close unless told not to, and the panels are
+        # low.
         shown = run(r"""
         poll(1000, 500);
         graphs().map(g => g.options.scales.y.ticks);
         """)
 
-        self.assertEqual(shown, 3 * [{"autoSkip": False, "font": {"size": 9}}])
+        self.assertEqual(shown, 3 * [{
+            "autoSkip": False, "font": {"size": 9},
+            "format": {"minimumFractionDigits": 0,
+                       "maximumFractionDigits": 0}}])
 
     def test_the_areas_are_stacked_and_static(self):
         # Goal: stacked filled areas without point markers, a legend on
-        # the right; no animation and no tooltips.
+        # the right, listed top to bottom like the stack; no animation and
+        # no tooltips.
         shown = run(r"""
         poll(1000, 500);
         graphs().map(g => ({
@@ -119,6 +124,7 @@ class TestResourceCharts(unittest.TestCase):
             animation: g.options.animation,
             tooltip: g.options.plugins.tooltip.enabled,
             legend: g.options.plugins.legend.position,
+            legend_reversed: g.options.plugins.legend.reverse,
             responsive: g.options.responsive,
             keeps_ratio: g.options.maintainAspectRatio}));
         """)
@@ -131,7 +137,8 @@ class TestResourceCharts(unittest.TestCase):
             self.assertEqual(graph, {
                 "type": "line", "fills": ["stack"] * series, "stacked": True,
                 "x_type": "linear", "radius": 0, "animation": False,
-                "tooltip": False, "legend": "right", "responsive": True,
+                "tooltip": False, "legend": "right",
+                "legend_reversed": True, "responsive": True,
                 "keeps_ratio": False})
 
     def test_the_times_are_local_hours_and_minutes(self):
@@ -172,12 +179,15 @@ class TestResourceCharts(unittest.TestCase):
           same: graphs().every((g, i) => g === first[i]
                                          && g.number === numbers[i]),
           updates: graphs().map(g => g.updates),
+          windows: graphs().map(g => [g.options.scales.x.min,
+                                      g.options.scales.x.max]),
           points: graphs().map(g => g.data.datasets.map(
               s => s.data.length))});
         """)
 
         self.assertEqual(shown, {
             "charts": 3, "same": True, "updates": [2, 2, 2],
+            "windows": 3 * [[405000, 1005000]],
             "points": [[2, 2, 2], [2, 2, 2], [2]]})
 
     def test_charts_appear_after_a_failed_first_poll(self):
