@@ -27,7 +27,6 @@ License: Expat and Apache-2.0
 Comment: See https://dmitrybaranovskiy.github.io/raphael/license.html
 
 Files: cms/server/static/jq/jquery-3.7.1.min.js
-       cms/server/static/jq/jquery-migrate-3.3.2.min.js
 Copyright: 2021 OpenJS Foundation and other contributors, http://jquery.org/
 License: Expat
 
@@ -36,11 +35,11 @@ Copyright: 2026 Chart.js Contributors
            2026 Jukka Kurkela (@kurkle/color, bundled)
 License: Expat
 
-Files: cms/server/static/css/bootstrap.css
-       cms/server/static/js/bootstrap.js
-       cms/server/static/img/glyphicons-halflings*.png
-Copyright: 2012 Twitter, Inc.
-License: Apache-2.0
+Files: cms/server/contest/static/css/bootstrap.min.css
+       cms/server/contest/static/js/bootstrap.bundle.min.js
+Copyright: 2011-2026 The Bootstrap Authors
+           2019 Federico Zivolo (Popper, bundled)
+License: Expat
 
 Files: cms/server/static/img/mimetypes/*.png
 Copyright: 2009 Tango Desktop Project, http://tango.freedesktop.org/

@@ -1,17 +1,14 @@
-/* THEME TOKENS: the colors of this file are custom properties. The light
-   set is on :root; the dark set is declared twice (system preference, and
-   data-theme="dark" set by theme.js), identical. Keep both in step.
-   The dark- tokens exist only in the dark sets: they are the colors of
-   cws_dark.css, whose rules apply only in dark, over bootstrap.css (which
-   keeps its own light colors, so those are not tokens and are not checked).
-   shortcut: native form controls have no token; color-scheme darkens them,
-   so their contrast is not checked. Give them tokens if a browser shows
-   them unreadable. */
+/* THEME TOKENS: the colors of this file are custom properties, declared once
+   for light and once for dark (theme.js always sets data-bs-theme, which is
+   what Bootstrap switches on). --surface and --text repeat Bootstrap's body
+   background and text color, so contrast is checked against the real page.
+   shortcut: Bootstrap's own colors are not tokens and their contrast is not
+   checked by a test; override one with a token (and a pair in
+   theme_contrast_test.py) if one in use is below WCAG AA. */
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --surface: #ffffff;
-    --text: #333333;
-    --border-soft: #e5e5e5;
+    --text: #212529;
     --hover-bg: #e3e3e3;
     --muted: #6e6e6e;
     --hint: #666666;
@@ -42,86 +39,10 @@
     --subtask-shadow: #d0d0d0;
 }
 
-:root[data-theme="light"] {
-    color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-        color-scheme: dark;
-        --surface: #1b1e22;
-        --text: #dde1e6;
-        --border-soft: #3a3f46;
-        --hover-bg: #2a2f35;
-        --muted: #9aa1a9;
-        --hint: #aab0b7;
-        --ended-link: #8a919a;
-        --emboss: transparent;
-        --announce-text: #8cc8e8;
-        --announce-bg: #1d3342;
-        --announce-border: #2f5470;
-        --score-text: #dde1e6;
-        --score-0: 0, 100%, 30%;
-        --score-0-100: 50, 100%, 25%;
-        --score-100: 125, 100%, 22%;
-        --alpha-public: 0.4;
-        --alpha-public-hover: 0.5;
-        --alpha-total: 0.7;
-        --alpha-total-hover: 0.8;
-        --outcome-undefined-bg: #babdb6;
-        --outcome-undefined-text: #000000;
-        --outcome-correct-bg: #4e9a06;
-        --outcome-correct-text: #000000;
-        --outcome-notcorrect-bg: #cc0000;
-        --outcome-notcorrect-text: #ffffff;
-        --outcome-partial-bg: #edd400;
-        --outcome-partial-text: #000000;
-        --outcome-skipped-bg: #707070;
-        --outcome-skipped-text: #ffffff;
-        --subtask-bg: #3a3f45;
-        --subtask-shadow: #2c3035;
-        --dark-link: #6cb6ff;
-        --dark-link-hover: #9ccfff;
-        --dark-stripe: #20242a;
-        --dark-panel: #23272d;
-        --dark-navbar-bg: #0f1114;
-        --dark-navbar-text: #b4bac1;
-        --dark-field-bg: #14171a;
-        --dark-field-text: #d5d9de;
-        --dark-field-border: #4a5058;
-        --dark-field-off: #24282d;
-        --dark-placeholder: #8d949c;
-        --dark-btn-bg: #30363d;
-        --dark-btn-hover: #3b424a;
-        --dark-btn-text: #ffffff;
-        --dark-primary: #1a5fb4;
-        --dark-primary-hover: #164e94;
-        --dark-info: #0f6d85;
-        --dark-info-hover: #0c566a;
-        --dark-warning: #8f5e00;
-        --dark-warning-hover: #744c00;
-        --dark-danger: #b02f2f;
-        --dark-danger-hover: #8f2626;
-        --dark-success: #2e7d32;
-        --dark-success-hover: #256428;
-        --dark-warn-text: #e8cd85;
-        --dark-warn-bg: #3b3220;
-        --dark-warn-border: #5c4d27;
-        --dark-error-text: #ff9d97;
-        --dark-error-bg: #3f2422;
-        --dark-error-border: #6b3a37;
-        --dark-success-text: #8fd9a8;
-        --dark-success-bg: #1f3326;
-        --dark-success-border: #35573f;
-        --dark-code-text: #ff9fb3;
-    }
-}
-
-:root[data-theme="dark"] {
+:root[data-bs-theme="dark"] {
     color-scheme: dark;
-    --surface: #1b1e22;
-    --text: #dde1e6;
-    --border-soft: #3a3f46;
+    --surface: #212529;
+    --text: #dee2e6;
     --hover-bg: #2a2f35;
     --muted: #9aa1a9;
     --hint: #aab0b7;
@@ -150,40 +71,6 @@
     --outcome-skipped-text: #ffffff;
     --subtask-bg: #3a3f45;
     --subtask-shadow: #2c3035;
-    --dark-link: #6cb6ff;
-    --dark-link-hover: #9ccfff;
-    --dark-stripe: #20242a;
-    --dark-panel: #23272d;
-    --dark-navbar-bg: #0f1114;
-    --dark-navbar-text: #b4bac1;
-    --dark-field-bg: #14171a;
-    --dark-field-text: #d5d9de;
-    --dark-field-border: #4a5058;
-    --dark-field-off: #24282d;
-    --dark-placeholder: #8d949c;
-    --dark-btn-bg: #30363d;
-    --dark-btn-hover: #3b424a;
-    --dark-btn-text: #ffffff;
-    --dark-primary: #1a5fb4;
-    --dark-primary-hover: #164e94;
-    --dark-info: #0f6d85;
-    --dark-info-hover: #0c566a;
-    --dark-warning: #8f5e00;
-    --dark-warning-hover: #744c00;
-    --dark-danger: #b02f2f;
-    --dark-danger-hover: #8f2626;
-    --dark-success: #2e7d32;
-    --dark-success-hover: #256428;
-    --dark-warn-text: #e8cd85;
-    --dark-warn-bg: #3b3220;
-    --dark-warn-border: #5c4d27;
-    --dark-error-text: #ff9d97;
-    --dark-error-bg: #3f2422;
-    --dark-error-border: #6b3a37;
-    --dark-success-text: #8fd9a8;
-    --dark-success-bg: #1f3326;
-    --dark-success-border: #35573f;
-    --dark-code-text: #ff9fb3;
 }
 
 
@@ -191,24 +78,6 @@
 
 body {
     overflow-y: scroll;
-}
-
-/* Add some padding to the top of the page to avoid the static navbar from
-   covering the content on the top. Since (due to responsive CSS) the navbar
-   stops being static when the display is small enough, we have to add a
-   media-query rule
- */
-
-@media (min-width: 980px) {
-    #main {
-        position: relative;
-        padding-top: 20px;
-    }
-}
-
-/* Remove the on-hover coloring of rows in tables with table-nohover class */
-.table.table-nohover > tbody > tr:hover > td, .table.table-nohover > tbody > tr:hover > th {
-    background-color: transparent !important;
 }
 
 /** Announcements, questions, answers and messages **/
@@ -298,16 +167,6 @@ div.question_list div.no_answer {
     text-align: center;
 }
 
-/* Add some margins to the headers, except the ones after the page-header */
-
-h2 {
-    margin: 30px 0 15px;
-}
-
-div.page-header + h2 {
-    margin: 0 0 15px;
-}
-
 /* Enhancements to the question form */
 
 div.question_submit form {
@@ -346,73 +205,6 @@ div.question_submit textarea {
     max-height: 275px;
 }
 
-/** Login **/
-
-div.login_box form {
-    margin-bottom: 0;
-}
-
-div.login_box form fieldset div.control-group:last-child {
-    margin-bottom: 0;
-}
-
-div.login_container {
-    margin-bottom: 20px;
-}
-
-div.login_box {
-    max-width: 450px;
-    margin: 0 auto;
-}
-
-@media (max-width: 979px) {
-    div.navbar.navbar-fixed-top {
-        margin-bottom: 20px;
-    }
-}
-
-@media (min-width: 768px) {
-    div.login_box fieldset div.control-group div.controls input {
-        width: 280px;
-    }
-}
-
-@media (max-width: 979px) and (min-height: 488px) {
-    div.login_container {
-        position: fixed;
-        top: 50%;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        margin: 0;
-        padding: 0 20px;
-    }
-
-    div.login_box {
-        /* The total height of the box is 2*60 (padding) + 60 (h2) +
-           (27+9) (p) + 2*(28+18) (inputs) + 40 (buttons) = 348px; */
-        margin-top: -174px;
-    }
-}
-
-@media (min-width: 980px) and (min-height: 468px) {
-    div.login_container {
-        position: fixed;
-        top: 50%;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        margin: 0;
-        padding: 0 20px;
-    }
-
-    div.login_box {
-        /* The total height of the box is 2*60 (padding) + 60 (h2) +
-           (27+9) (p) + 2*(28+18) (inputs) + 40 (buttons) = 348px; */
-        margin-top: -174px;
-    }
-}
-
 /** Register **/
 
 div.register_box form {
@@ -426,44 +218,6 @@ div.register_box form fieldset div.control-group:last-child {
 div.register_box {
     max-width: 450px;
     margin: 20px auto;
-}
-
-/* Some fixes and enhancements of Bootstrap */
-
-@media (max-width: 767px) {
-    .modal {
-        position: fixed;
-        top: 50%;
-        left: 10px;
-        right: 10px;
-        width: auto;
-        margin: -250px 0 0;
-    }
-
-    .modal.fade.in {
-        top: 50%;
-    }
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    .modal.wide {
-        width: 600px;
-        margin-left: -300px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    .modal.wide {
-        width: 780px;
-        margin-left: -390px;
-    }
-}
-
-@media (min-width: 1200px) {
-    .modal.wide {
-        width: 970px;
-        margin-left: -485px;
-    }
 }
 
 /*** Task statement */
@@ -586,10 +340,6 @@ div.register_box {
 }
 
 /*** Unread count */
-
-#unread_count {
-    float: right;
-}
 
 #unread_count.no_unread {
     display: none;
@@ -975,43 +725,6 @@ td.token_rules p:last-child {
     margin-bottom: 0;
 }
 
-/*** Countdown */
-
-#countdown_box {
-    text-align: center;
-    color: var(--text);
-    margin: 0 0 8px;
-}
-
-#countdown_box.hidden {
-    display: none;
-}
-
-#countdown_label {
-    color: var(--muted);
-}
-
-/*** Server time */
-
-#server_time_box {
-    text-align: center;
-    color: var(--text);
-    margin: 0 0 8px;
-}
-
-#server_time_label {
-    color: var(--muted);
-}
-
-/*** License notice */
-
-.license_notice {
-    display: block;
-    text-align: center;
-    padding: 0 6%;
-    font-size: 11px;
-}
-
 /*** Attachments */
 
 #attachments ul {
@@ -1229,36 +942,6 @@ td.token_rules p:last-child {
 
 /* Contest selection page */
 
-.contest-list {
-    width: 60%;
-    margin: auto;
-    margin-top: 50px;
-}
-
-.contest-list ul {
-    padding: 0;
-}
-
-.contest-list li:first-child > a {
-    -webkit-border-radius: 6px 6px 0 0;
-    -moz-border-radius: 6px 6px 0 0;
-    border-radius: 6px 6px 0 0;
-}
-
-.contest-list li:last-child > a {
-    -webkit-border-radius: 0 0 6px 6px;
-    -moz-border-radius: 0 0 6px 6px;
-    border-radius: 0 0 6px 6px;
-}
-
-.contest-list li > a {
-    display: block;
-    margin: 0 0 -1px;
-    padding: 8px 14px;
-    background-color: var(--surface);
-    border: 1px solid var(--border-soft);
-}
-
 .contest-list li > a.ended {
     color: var(--ended-link);
 }
@@ -1270,10 +953,6 @@ td.token_rules p:last-child {
 
 .controls_menu {
     position: relative;
-}
-
-.navbar .controls_menu {
-    margin: 4px 0 0 10px;  /* centered in the 40px bar, apart from the text */
 }
 
 body > .controls_menu {
@@ -1289,7 +968,6 @@ body > .controls_menu {
     justify-content: center;
     width: 32px;
     height: 32px;
-    box-sizing: border-box;
     border: 1px solid var(--muted);
     border-radius: 50%;
     background-color: var(--surface);
@@ -1312,35 +990,11 @@ body > .controls_menu {
     top: calc(100% + 6px);
     right: 0;
     z-index: 1000;
-    box-sizing: border-box;
     width: 220px;
     padding: 10px;
     border: 1px solid var(--muted);
     border-radius: 6px;
     background-color: var(--surface);
     color: var(--text);
-    line-height: 20px;
     text-align: left;
-}
-
-.controls_panel select {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-}
-
-/* .controls_panel .btn is as specific as Bootstrap's ".navbar .btn" (which
-   gives the buttons of the navbar their own margins) and comes after it. */
-.controls_panel select,
-.controls_panel .btn {
-    margin: 0 0 8px;
-}
-
-.controls_panel > :last-child,
-.controls_panel form .btn {
-    margin-bottom: 0;
-}
-
-.controls_panel form {
-    margin: 0;
 }
