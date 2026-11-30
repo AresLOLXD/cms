@@ -337,7 +337,7 @@ class TestScheduleRpcOnContestHandlers(unittest.IsolatedAsyncioTestCase):
         handler = handler_cls.__new__(handler_cls)
         handler.application = MagicMock()
         handler.application.service = MagicMock(
-            auth_handler=None, num_proxies_used=0, contest_id=1)
+            num_proxies_used=0, contest_id=1)
         handler.request = MagicMock(
             headers={}, remote_ip="127.0.0.1", path="/")
         # Set by __init__, which __new__ skips.

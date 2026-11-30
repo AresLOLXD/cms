@@ -23,14 +23,12 @@
 
 """
 
-from collections.abc import Iterable
 import io
 from typing import Self
 import typing
 
 import psycopg2
 import psycopg2.extensions
-from sqlalchemy import inspect, select
 from sqlalchemy.dialects.postgresql import OID
 from sqlalchemy.schema import Column
 from sqlalchemy.types import String, Unicode
@@ -437,23 +435,3 @@ class FSObject(Base):
 
         """
         return cls.get_from_id(digest, session)
-
-    @classmethod
-    def get_all(cls, session: Session) -> Iterable[Self]:
-        """Iterate over all the FSObjects available in the database.
-
-        """
-        if inspect(session.get_bind()).has_table(cls.__tablename__):
-            return session.execute(select(cls)).scalars().all()
-        else:
-            return []
-
-    @classmethod
-    def delete_all(cls, session: Session):
-        """Delete all files stored in the database. This cannot be
-        undone. Large objects not linked by some FSObject cannot be
-        detected at the moment, so they don't get deleted.
-
-        """
-        for fso in cls.get_all(session):
-            fso.delete()
