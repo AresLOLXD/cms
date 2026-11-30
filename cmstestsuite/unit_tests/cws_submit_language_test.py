@@ -176,6 +176,13 @@ class TestFunctionalTestsSubmitPath(TxtLanguagePluginMixin, unittest.TestCase):
 
     def test_shared_test_objects_are_not_modified(self):
         from cmstestsuite import Tests
+        # Ids no other test writes, so earlier tests can't hide a change.
+        self.patch(mock.patch.object(
+            SubmitRequest, "get_submission_id",
+            return_value=mock.sentinel.submission_id))
+        self.patch(mock.patch.object(
+            SubmitUserTestRequest, "get_user_test_id",
+            return_value=mock.sentinel.user_test_id))
         before = [(dict(t.submission_id), dict(t.user_test_id))
                   for t in Tests.ALL_TESTS]
         test = self.language_less_tests()[0]
