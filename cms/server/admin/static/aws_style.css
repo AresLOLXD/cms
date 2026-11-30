@@ -965,7 +965,7 @@ body.admin table.bordered tbody tr.row-flagged {
     background-color: var(--flagged-bg);
 }
 
-/* Charts are drawn for a light background in both themes (jqPlot colors
+/* Charts are drawn for a light background in both themes (Chart.js colors
    its own axes and legend; see resources.html). */
 .chart_panel {
     background-color: var(--chart-bg);
@@ -1014,13 +1014,6 @@ body.admin table.bordered tbody tr.row-flagged {
 
 #login-content form label input {
     width: 200px;
-}
-
-
-
-/* HACKS */
-table.jqplot-table-legend {
-    width: auto;
 }
 
 

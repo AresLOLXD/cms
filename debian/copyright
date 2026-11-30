@@ -31,10 +31,10 @@ Files: cms/server/static/jq/jquery-3.7.1.min.js
 Copyright: 2021 OpenJS Foundation and other contributors, http://jquery.org/
 License: Expat
 
-Files: cms/server/static/jq/jquery.jqplot*
-       cms/server/static/jq/jqplot*
-Copyright: 2009-2016 Chris Leonello
-License: Expat or GPL-2
+Files: cms/server/admin/static/chart.umd.min.js
+Copyright: 2026 Chart.js Contributors
+           2026 Jukka Kurkela (@kurkle/color, bundled)
+License: Expat
 
 Files: cms/server/static/css/bootstrap.css
        cms/server/static/js/bootstrap.js

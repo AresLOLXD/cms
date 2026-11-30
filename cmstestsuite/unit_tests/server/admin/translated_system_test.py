@@ -255,7 +255,7 @@ class TestMachineList(unittest.TestCase):
 HARNESS = r"""
 const vm = require("vm");
 const [scriptText, messages, scenario] = process.argv.slice(1);
-const recorded = {};
+const recorded = {charts: 0};
 const box = (key) => ({
     html: (value) => { recorded[key] = value; },
     text: (value) => { recorded[key] = value; },
@@ -263,6 +263,7 @@ const box = (key) => ({
     ready: () => {},
     click: () => {},
     delegate: () => {},
+    prop: (name, value) => { recorded[key + "." + name] = value; },
 });
 const context = {
     JSON, Object, Array, parseInt, console,
@@ -270,11 +271,15 @@ const context = {
     recorded,
     $: Object.assign((selector) => box(selector), {
         isArray: Array.isArray,
-        jqplot: Object.assign(() => ({
-            series: [{data: []}, {data: []}, {data: []}],
-            axes: {xaxis: {}, yaxis: {}}, replot: () => {},
-        }), {DateAxisRenderer: {}, EnhancedLegendRenderer: {}}),
     }),
+    Chart: class {
+        constructor(canvas, config) {
+            Object.assign(this, config);
+            this.updates = 0;
+            this.number = ++recorded.charts;
+        }
+        update() { this.updates++; }
+    },
     utils: {
         standard_response: (r) => r.status === "ok" ? "" : "unreachable",
         repr_job: (job) => "job:" + job,
@@ -317,7 +322,7 @@ disable_worker(4);
 """
 
 RESOURCES_SCENARIO = r"""
-var getter = new RSgetter("0", plotOptions);
+var getter = new RSgetter("0");
 window = {getters: [getter]};
 getter.update_resources_cb({status: "ok", data: [[1000, {
     cpu: {num_cpu: 2, user: 1, system: 2, iowait: 3},
@@ -332,9 +337,8 @@ getter.update_resources_cb({status: "ok", data: [[1000, {
 var link = {parentNode: {}};
 getter.kill_service("Worker,0", link);
 ({services: recorded["#services_0_table > tbody"],
-  labels: [getter.cpu_graph.series.map(s => s.label),
-           getter.memory_graph.series.map(s => s.label),
-           [getter.swap_graph.series[0].label]],
+  labels: [getter.cpu_graph, getter.memory_graph, getter.swap_graph].map(
+      graph => graph.data.datasets.map(s => s.label)),
   killing: link.parentNode.innerHTML});
 """
 
@@ -519,7 +523,8 @@ class TestSystemPages(unittest.TestCase):
             self.assertIn(text, overview)
         for text in (">Uso de recursos</h1>", ">Máquina 0 (localhost)</h2>",
                      "<th>Tiempo activo (s)</th>", "<th>Usuario (%)</th>",
-                     "<th>Reinicio automático</th>", ">Memoria</td>"):
+                     "<th>Reinicio automático</th>", ">Memoria</td>",
+                     "Sin swap activa"):
             self.assertIn(text, resources)
         self.assertIn(">Estado de los envíos</h2>", spanish(
             "overview.html", **sidebar(a_contest(), unanswered=0)))

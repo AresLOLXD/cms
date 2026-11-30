@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block libraries %}
+<script src="{{ static_url("static", "chart.umd.min.js") }}"></script>
+{% endblock libraries %}
+
 {% block js %}
 
 // The texts of the page come from the server in the page language: they are
@@ -15,6 +19,62 @@ function page_message(key)
     return page_messages[key];
 }
 
+// Return the time as HH:MM in the local time of the browser.
+function format_chart_time(ms)
+{
+    var date = new Date(ms);
+    return String(date.getHours()).padStart(2, "0") + ":" +
+        String(date.getMinutes()).padStart(2, "0");
+}
+
+// Return an afterBuildTicks that puts the ticks of an axis at the values.
+function ticks_at(values)
+{
+    return function(axis) {
+        axis.ticks = values.map(function(value) { return {value: value}; });
+    };
+}
+
+// Make a chart of stacked areas in the panel with the given id: one area
+// for each label, and a y axis from 0 to y_max with ticks at y_ticks. The
+// colors are the default ones of Chart.js.
+function new_resource_chart(panel_id, labels, y_max, y_ticks)
+{
+    return new Chart($("#" + panel_id + ">canvas")[0], {
+        type: "line",
+        data: {
+            datasets: labels.map(function(label) {
+                return {label: label, data: [], fill: "stack"};
+            })
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            elements: {point: {radius: 0}},
+            plugins: {
+                // Listed top to bottom like the areas of the stack.
+                legend: {position: "right", reverse: true},
+                tooltip: {enabled: false}
+            },
+            scales: {
+                x: {type: "linear", ticks: {callback: format_chart_time}},
+                // Every tick is drawn, as a whole number: in a panel this
+                // low Chart.js would skip some, and they only fit with a
+                // small font.
+                // shortcut: as with the previous chart library, the labels of
+                // a total just above the last step overlap; drop that step if
+                // they get hard to read.
+                y: {stacked: true, min: 0, max: y_max,
+                    ticks: {autoSkip: false, font: {size: 9},
+                            format: {minimumFractionDigits: 0,
+                                     maximumFractionDigits: 0}},
+                    afterBuildTicks: ticks_at(y_ticks)}
+            }
+        }
+    });
+}
+
 var getters = [];
 var update_intervals = [];
 
@@ -28,7 +88,7 @@ function stop_updating_resources()
 
 (function() {
 
-    RSgetter = function(shard, plotOptions)
+    RSgetter = function(shard)
     {
         this.shard = shard;
         this.last_time = {{ timestamp|make_timestamp }} - 60 * 11;
@@ -63,66 +123,53 @@ function stop_updating_resources()
                    return res;
                 }
 
+                // Return the ticks of an axis of memory, up to its total.
+                var memory_ticks = function(total) {
+                    var ticks = [];
+                    var ytick = 0;
+                    var ytick_inc = tick_increment(total, 10, 1);
+                    while (ytick + 100 <= total)
+                    {
+                        ticks.push(ytick);
+                        ytick += ytick_inc;
+                    }
+                    ticks.push(total);
+                    return ticks;
+                }
+
                 // CPU
-                this.cpu_graph = $.jqplot("cpu_" + this.shard, [[[-1, -1]], [[-1, -1]], [[-1, -1]]], plotOptions);
-                this.cpu_graph.series[0].label = page_message("user");
-                this.cpu_graph.series[1].label = page_message("system");
-                this.cpu_graph.series[2].label = "I/O";
-                for (var i = 0; i < this.cpu_graph.series.length; i++)
-                    this.cpu_graph.series[i].data.length = 0;
                 this.num_cpu = response['data'][0][1]['cpu']['num_cpu'];
-                this.cpu_graph.axes.yaxis.min = 0;
-                this.cpu_graph.axes.yaxis.max = this.num_cpu * 100;
-                this.cpu_graph.axes.yaxis.ticks = [];
+                var cpu_ticks = [];
                 var ytick = 0;
                 var cpu_ytick_inc = tick_increment(this.num_cpu, 10, 0.25);
                 while (ytick <= this.num_cpu * 100)
                 {
-                    this.cpu_graph.axes.yaxis.ticks.push(ytick);
+                    cpu_ticks.push(ytick);
                     ytick += 100 * cpu_ytick_inc;
                 }
+                this.cpu_graph = new_resource_chart(
+                    "cpu_" + this.shard,
+                    [page_message("user"), page_message("system"), "I/O"],
+                    this.num_cpu * 100, cpu_ticks);
 
                 // Memory
-                this.memory_graph = $.jqplot("memory_" + this.shard, [[[-1, -1]], [[-1, -1]], [[-1, -1]]], plotOptions);
-                this.memory_graph.series[0].label = page_message("used");
-                this.memory_graph.series[1].label = page_message("buffers");
-                this.memory_graph.series[2].label = page_message("cache");
-                for (var i = 0; i < this.memory_graph.series.length; i++)
-                    this.memory_graph.series[i].data.length = 0;
                 this.ram_total = response['data'][0][1]['memory']['ram_total'];
-                this.memory_graph.axes.yaxis.min = 0;
-                this.memory_graph.axes.yaxis.max = this.ram_total;
-                this.memory_graph.axes.yaxis.ticks = [];
-                ytick = 0;
-                var ram_ytick_inc = tick_increment(this.ram_total, 10, 1);
-                while (ytick + 100 <= this.ram_total)
-                {
-                    this.memory_graph.axes.yaxis.ticks.push(ytick);
-                    ytick += ram_ytick_inc;
-                }
-                this.memory_graph.axes.yaxis.ticks.push(this.ram_total);
+                this.memory_graph = new_resource_chart(
+                    "memory_" + this.shard,
+                    [page_message("used"), page_message("buffers"),
+                     page_message("cache")],
+                    this.ram_total, memory_ticks(this.ram_total));
 
-                // Swap
-                this.swap_graph = $.jqplot("swap_" + this.shard, [[[-1, -1]]], plotOptions);
-                this.swap_graph.series[0].label = page_message("used");
-                for (var i = 0; i < this.swap_graph.series.length; i++)
-                    this.swap_graph.series[i].data.length = 0;
+                // Swap: a machine without it gets a text, not a chart.
+                // shortcut: the swap size is read from the first response
+                // only, reload the page after changing the swap of a machine.
                 this.swap_total = response['data'][0][1]['memory']['swap_total'];
-                this.swap_graph.axes.yaxis.min = 0;
-                this.swap_graph.axes.yaxis.max = this.ram_total;
-                this.swap_graph.axes.yaxis.ticks = [];
-                ytick = 0;
-                var swap_ytick_inc = tick_increment(this.swap_total, 10, 1);
-                while (ytick + 100 <= this.swap_total)
-                {
-                    this.swap_graph.axes.yaxis.ticks.push(ytick);
-                    ytick += swap_ytick_inc;
-                }
-                this.swap_graph.axes.yaxis.ticks.push(this.swap_total);
-
-                var tmp = [];
-                for (var s in response['data'][l-1][1]['services'])
-                    tmp.push([[-1, -1]]);
+                var no_swap = this.swap_total == 0;
+                $("#swap_" + this.shard).prop("hidden", no_swap);
+                $("#no_swap_" + this.shard).prop("hidden", !no_swap);
+                this.swap_graph = no_swap ? null : new_resource_chart(
+                    "swap_" + this.shard, [page_message("used")],
+                    this.swap_total, memory_ticks(this.swap_total));
             }
             var xmin = 1000 * (this.last_time - 60*10);
             var xmax = 1000 * this.last_time;
@@ -135,33 +182,42 @@ function stop_updating_resources()
             }
             xticks.push(1000 * this.last_time);
 
-            this.cpu_graph.axes.xaxis.ticks = xticks;
-            this.memory_graph.axes.xaxis.ticks = xticks;
-            this.swap_graph.axes.xaxis.ticks = xticks;
             for (var i = 0; i < l; i++)
             {
                 var t = 1000 * response['data'][i][0]
                 // CPU
-                this.cpu_graph.series[0].data.push(
-                    [t, response['data'][i][1]['cpu']['user']]);
-                this.cpu_graph.series[1].data.push(
-                    [t, response['data'][i][1]['cpu']['system']]);
-                this.cpu_graph.series[2].data.push(
-                    [t, response['data'][i][1]['cpu']['iowait']]);
+                this.cpu_graph.data.datasets[0].data.push(
+                    {x: t, y: response['data'][i][1]['cpu']['user']});
+                this.cpu_graph.data.datasets[1].data.push(
+                    {x: t, y: response['data'][i][1]['cpu']['system']});
+                this.cpu_graph.data.datasets[2].data.push(
+                    {x: t, y: response['data'][i][1]['cpu']['iowait']});
                 // Memory
-                this.memory_graph.series[0].data.push(
-                    [t, response['data'][i][1]['memory']['ram_used']]);
-                this.memory_graph.series[1].data.push(
-                    [t, response['data'][i][1]['memory']['ram_buffers']]);
-                this.memory_graph.series[2].data.push(
-                    [t, response['data'][i][1]['memory']['ram_cached']]);
+                this.memory_graph.data.datasets[0].data.push(
+                    {x: t, y: response['data'][i][1]['memory']['ram_used']});
+                this.memory_graph.data.datasets[1].data.push(
+                    {x: t, y: response['data'][i][1]['memory']['ram_buffers']});
+                this.memory_graph.data.datasets[2].data.push(
+                    {x: t, y: response['data'][i][1]['memory']['ram_cached']});
                 // Swap
-                this.swap_graph.series[0].data.push(
-                    [t, response['data'][i][1]['memory']['swap_used']]);
+                if (this.swap_graph !== null)
+                    this.swap_graph.data.datasets[0].data.push(
+                        {x: t, y: response['data'][i][1]['memory']['swap_used']});
             }
-            this.cpu_graph.replot();
-            this.memory_graph.replot();
-            this.swap_graph.replot();
+            [this.cpu_graph, this.memory_graph, this.swap_graph].forEach(
+                function(graph) {
+                    if (graph === null)
+                        return;
+                    graph.options.scales.x.min = xmin;
+                    graph.options.scales.x.max = xmax;
+                    graph.options.scales.x.afterBuildTicks = ticks_at(xticks);
+                    // Drop the points that left the window.
+                    graph.data.datasets.forEach(function(dataset) {
+                        dataset.data = dataset.data.filter(
+                            function(point) { return point.x >= xmin; });
+                    });
+                    graph.update();
+                });
             this.first = false;
 
             // Services
@@ -240,49 +296,13 @@ function stop_updating_resources()
     }
 })();
 
-var plotOptions = {
-    gridPadding: {top: 1},
-    grid: {
-        shadow: false,
-        borderWidth:1.0
-    },
-    stackSeries: true,
-    axes: {
-        xaxis: {
-            renderer:$.jqplot.DateAxisRenderer,
-            tickOptions: {formatString: '%H:%M'},
-            min: 0,
-            max: 600000
-        },
-        yaxis: {
-            min: 0,
-            max: 100
-        }
-    },
-    seriesDefaults: {
-        showMarker: false,
-        fill: true,
-        shadow: false
-    },
-    legend: {
-        renderer: $.jqplot.EnhancedLegendRenderer,
-        show: true,
-        location: 'e',
-        rowSpacing: 0,
-        placement: 'outside',
-        rendererOptions: {
-            numberColumns:1
-        }
-    }
-};
-
 {% endblock js %}
 
 {% block js_init %}
 var shards = {{ resource_addresses|tojson }};
 for (var i in shards)
 {
-    getters[i] = new RSgetter(i, plotOptions);
+    getters[i] = new RSgetter(i);
     var f = utils.bind_func(getters[i], getters[i].update_resources);
     update_intervals.push(setInterval(f, 10000));
     getters[i].update_resources()
@@ -336,15 +356,15 @@ for (var i in shards)
     <tbody>
       <tr>
         <td style="vertical-align:top;">CPU</td>
-        <td style="padding: 1em 0.25em;"><div id="cpu_{{ i }}" class="chart_panel" style="width: 500px; height: 9.75em;"></div></td>
+        <td style="padding: 1em 0.25em;"><div id="cpu_{{ i }}" class="chart_panel" style="position: relative; width: 500px; height: 9.75em;"><canvas></canvas></div></td>
       </tr>
       <tr>
         <td style="vertical-align:top;">{% trans %}Memory{% endtrans %}</td>
-        <td style="padding: 1em 0.25em;"><div id="memory_{{ i }}" class="chart_panel" style="width: 500px; height: 9.75em;"></div></td>
+        <td style="padding: 1em 0.25em;"><div id="memory_{{ i }}" class="chart_panel" style="position: relative; width: 500px; height: 9.75em;"><canvas></canvas></div></td>
       </tr>
       <tr>
         <td style="vertical-align:top;">{% trans %}Swap{% endtrans %}</td>
-        <td style="padding: 1em 0.25em;"><div id="swap_{{ i }}" class="chart_panel" style="width: 500px; height: 9.75em;"></div></td>
+        <td style="padding: 1em 0.25em;"><div id="swap_{{ i }}" class="chart_panel" style="position: relative; width: 500px; height: 9.75em;"><canvas></canvas></div><p id="no_swap_{{ i }}" hidden>{% trans %}No active swap{% endtrans %}</p></td>
       </tr>
     </tbody>
   </table>
