@@ -7,13 +7,13 @@
 
 <div class="col-lg-9">
 
-<div class="page-header">
+<div class="border-bottom pb-2 mb-3">
     <h1>{% trans %}Overview{% endtrans %}</h1>
 </div>
 
 <h2>{% trans %}General information{% endtrans %}</h2>
-<div class="row">
-    <div class="{% if participation.group.per_user_time is not none %}span5{% else %}span9{% endif %}">
+<div class="row g-3">
+    <div class="{% if participation.group.per_user_time is not none %}col-md-7{% else %}col-12{% endif %}">
         <p>
 {% if phase == -1 %}
         {% trans %}The contest hasn't started yet.{% endtrans %}
@@ -132,14 +132,15 @@
 
     </div>
 {% if participation.group.per_user_time is not none %}
-    <div class="span4">
-        <div class="well per_user_time">
-            <p>
+    <div class="col-md-5">
+        <div class="card per_user_time">
+        <div class="card-body">
+            <p class="card-text">
         {# TODO would be very nice to write something like "just for 3 consecutive hours"... #}
         {% trans per_user_time=participation.group.per_user_time|format_timedelta %}Every user is allowed to compete (i.e. submit solutions) for a uninterrupted time frame of {{ per_user_time }}.{% endtrans %}
             </p>
 
-            <p>
+            <p class="card-text">
     {% if actual_phase == -2 %}
         {% trans %}As soon as the contest starts you can choose to start your time frame.{% endtrans %}
         {%+ trans %}Once you start, you can submit solutions until the end of the time frame or until the end of the contest, whatever comes first.{% endtrans %}
@@ -165,13 +166,14 @@
             </p>
 
     {% if actual_phase == -1 %}
-        <form action="{{ contest_url("start") }}" method="POST" style="margin: 0">
+        <form class="d-grid" action="{{ contest_url("start") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <input type="hidden" name="next" value="{{ contest_url() }}">
-            <button type="submit" class="btn btn-danger btn-large" style="width:100%;-moz-box-sizing:border-box;box-sizing:border-box;">{% trans %}Start!{% endtrans %}</button>
+            <button type="submit" class="btn btn-danger btn-lg">{% trans %}Start!{% endtrans %}</button>
         </form>
     {% endif %}
 
+        </div>
         </div>
     </div>
 {% endif %}

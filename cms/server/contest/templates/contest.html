@@ -46,6 +46,9 @@ $(document).ready(function () {
     // did with Bootstrap 2); make the navbar sticky-top if that must work.
     $(window).on('resize', function () {
         $('#main').css('top', $('#navigation_bar').outerHeight());
+        // The notices start below the navbar too, and scroll in what is left.
+        var navbarHeight = $('#navigation_bar').outerHeight();
+        $('#notifications').css({top: navbarHeight, maxHeight: 'calc(100% - ' + navbarHeight + 'px)'});
     }).trigger('resize');
 });
 
@@ -118,6 +121,9 @@ $(document).ready(function () {
 {% else %}
         <div id="notifications" class="notifications"></div>
         <!-- Some hidden divs to provide translations of strings used by JS -->
+        <div style="display: none" id="translation_close">
+            {% trans %}Close{% endtrans %}
+        </div>
         <div style="display: none" id="translation_new_message">
             {% trans %}New message{% endtrans %}
         </div>

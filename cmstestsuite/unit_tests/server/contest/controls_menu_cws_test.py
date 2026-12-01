@@ -61,10 +61,11 @@ def logged_in_page(languages: int = 2, template: str = "contest.html",
         first_name="Ada", last_name="Lovelace", username="ada"))
     params.setdefault("page", "overview")
     params.setdefault("testing_enabled", False)
+    params.setdefault("actual_phase", 0)
     return render_page(
         template, languages=languages, now=now, utc=timezone.utc,
         timezone=timezone.utc, current_phase_begin=now,
-        current_phase_end=now, actual_phase=0, xsrf_form_html=XSRF,
+        current_phase_end=now, xsrf_form_html=XSRF,
         **params)
 
 

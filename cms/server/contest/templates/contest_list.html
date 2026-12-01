@@ -10,7 +10,7 @@
                     <h3 class="card-header h5 mb-0">{% trans %}Choose a contest{% endtrans %}</h3>
                     <ul class="list-group list-group-flush">
     {% for c_name, c_iter in contest_list|dictsort(by="key") %}
-                        <li class="list-group-item">
+                        <li class="list-group-item text-break">
                             <a class="stretched-link{% if c_iter.main_group.stop < now %} ended{% endif %}" href="{{ url(c_iter.name) }}">{{ c_iter.description }}</a>
                         </li>
     {% endfor %}

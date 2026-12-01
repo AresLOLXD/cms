@@ -144,8 +144,6 @@ CWS_PAIRS = [
     ("muted", "surface", "undefined scores"),
     ("hint", "surface", "subtask dependency note"),
     ("ended-link", "surface", "link of an ended contest"),
-    ("text", "hover-bg", "hovered attachment"),
-    ("announce-text", "announce-bg", "announcements, questions, messages"),
     ("outcome-undefined-text", "outcome-undefined-bg", "undefined outcome"),
     ("outcome-correct-text", "outcome-correct-bg", "correct outcome"),
     ("outcome-notcorrect-text", "outcome-notcorrect-bg",

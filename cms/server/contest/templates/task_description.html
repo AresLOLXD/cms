@@ -15,38 +15,34 @@
 <div class="col-lg-9 task_description">
 
 
-<div class="page-header">
-    <h1>{% trans name=task.title, short_name=task.name %}{{ name }} ({{ short_name }}) <small>description</small>{% endtrans %}</h1>
+<div class="border-bottom pb-2 mb-3">
+    <h1 class="text-break">{% trans name=task.title, short_name=task.name %}{{ name }} ({{ short_name }}) <small>description</small>{% endtrans %}</h1>
 </div>
 
 
 <h2>{% trans %}Statement{% endtrans %}</h2>
 
 {% if task.statements|length == 0 %}
-<div class="row statement no_statements">
-    <div class="span9">
-        {% trans %}no statement available{% endtrans %}
-    </div>
-</div>
+<p class="statement no_statements text-center fst-italic fs-5">
+    {% trans %}no statement available{% endtrans %}
+</p>
 {% elif task.statements|length == 1 %}
-<div class="row statement one_statement">
-    <div class="span9">
-    {% for lang_code in task.statements %}
-        <a href="{{ statement_url(lang_code) }}" target="_blank" class="btn btn-large btn-success">{% trans %}Download task statement{% endtrans %}</a>
-    {% endfor %}
-    </div>
+<div class="statement one_statement text-center mb-3">
+{% for lang_code in task.statements %}
+    <a href="{{ statement_url(lang_code) }}" target="_blank" class="btn btn-lg btn-success">{% trans %}Download task statement{% endtrans %}</a>
+{% endfor %}
 </div>
 {% else %}
-<div class="statement many_statements">
-    <div class="main_statements">
-        <p>
+<div class="statement many_statements row g-3 mb-3">
+    <div class="main_statements col-md-7 text-center">
+        <p class="text-start">
             {% trans %}The statement for this task is available in multiple versions, in different languages.{% endtrans %}
             {%+ trans %}You can see (and download) all of them using the list on the right.{% endtrans %}
             {%+ trans %}Some suggested translations follow.{% endtrans %}
         </p>
     {% for statement in task.statements.values()|sort(attribute="language") %}
         {% if statement.language in task.primary_statements %}
-        <a href="{{ statement_url(statement.language) }}" target="_blank" class="btn btn-large btn-success">
+        <a href="{{ statement_url(statement.language) }}" target="_blank" class="btn btn-lg btn-success m-1">
             {% set language_name = statement.language|format_locale %}
             {% if statement.language != language_name %}
                 {% trans lang=language_name %}Statement in <b>{{ lang }}</b>{% endtrans %}
@@ -58,7 +54,7 @@
     {% endfor %}
     {% for statement in task.statements.values()|sort(attribute="language") %}
         {% if statement.language in participation.user.preferred_languages and statement.language not in task.primary_statements %}
-        <a href="{{ statement_url(statement.language) }}" target="_blank" class="btn btn-large">
+        <a href="{{ statement_url(statement.language) }}" target="_blank" class="btn btn-lg btn-secondary m-1">
             {% set language_name = statement.language|format_locale %}
             {% if statement.language != language_name %}
                 {% trans lang=language_name %}Statement in <b>{{ lang }}</b>{% endtrans %}
@@ -69,9 +65,9 @@
         {% endif %}
     {% endfor %}
     </div>
-    <div class="all_statements well">
-        <div>
-            <ul>
+    <div class="col-md-5">
+        <div class="all_statements card">
+            <ul class="overflow-auto py-2 pe-2 mb-0">
     {% for statement in task.statements.values()|sort(attribute="language") %}
                 <li>
                     <a href="{{ statement_url(statement.language) }}" target="_blank">
@@ -93,7 +89,8 @@
 
 <h2>{% trans %}Some details{% endtrans %}</h2>
 
-<table class="table table-bordered table-nohover" style="table-layout: fixed">
+<div class="table-responsive">
+<table class="table table-bordered">
     <colgroup>
         <col style="width: 20%"/>
         <col style="width: 20%"/>
@@ -128,9 +125,9 @@
 <tr>
         {% endif %}
     <td>{{ (l|to_language).name }}</td>
-    <td class="compilation_command_cell">
+    <td class="compilation_command_cell p-1">
 {% for cmd in c %}
-        <code class="compilation_command">{{ cmd|join(" ") }}</code>
+        <code class="compilation_command d-block">{{ cmd|join(" ") }}</code>
 {% endfor %}
     </td>
     {% endfor %}
@@ -142,15 +139,15 @@
     <th>{% trans %}Tokens{% endtrans %}</th>
     <td colspan="2" class="token_rules">
     {% if tokens_contest == TOKEN_MODE_INFINITE and tokens_tasks == TOKEN_MODE_INFINITE %}
-        <p>
+        <p class="mb-0">
         {% trans %}You have an infinite number of tokens.{% endtrans %}
         </p>
     {% elif tokens_contest == TOKEN_MODE_INFINITE %}
-        <p>
+        <p class="mb-0">
         {{ task|extract_token_params|format_token_rules }}
         </p>
     {% elif tokens_tasks == TOKEN_MODE_INFINITE %}
-        <p>
+        <p class="mb-0">
         {% trans type_pl=_("tokens"), contest_root=contest_url() %}You can find the rules for the {{ type_pl }} on the <a href="{{ contest_root }}">contest overview page</a>.{% endtrans %}
         </p>
     {% else %}
@@ -158,7 +155,7 @@
         {{ task|extract_token_params|format_token_rules(t_type="task") }}
         </p>
 
-        <p>
+        <p class="mb-0">
         {% trans %}Remember that to see the detailed result of a submission you need to use both a contest-token and a task-token.{% endtrans %}
         {%+ trans type_pl=_("contest-tokens"), contest_root=contest_url() %}You can find the rules for the {{ type_pl }} on the <a href="{{ contest_root }}">contest overview page</a>.{% endtrans %}
         </p>
@@ -168,13 +165,14 @@
 {% endif %}
     </tbody>
 </table>
+</div>
 
 
 
 {% if task.attachments|length > 0 %}
     <h2>{% trans %}Attachments{% endtrans %}</h2>
     <div id="attachments">
-        <ul>
+        <ul class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-2 list-unstyled">
     {% for filename, attachment in task.attachments|dictsort(by="key") %}
         {% set mime_type = get_mimetype_for_file_name(filename) %}
         {% if mime_type is not none %}
@@ -183,20 +181,22 @@
             {% set type_icon = none %}
         {% endif %}
         {% set file_size = handler.application.service.file_cacher.get_size(attachment.digest) %}
-            <li>
-                <a href="{{ contest_url("tasks", task.name, "attachments", filename) }}" class="btn">
+            <li class="col">
+                <a href="{{ contest_url("tasks", task.name, "attachments", filename) }}" class="btn btn-secondary d-flex align-items-center gap-2 h-100 text-start">
             {% if type_icon is not none %}
                     <img src="{{ static_url("static", "img", "mimetypes", "%s.png"|format(type_icon)) }}" alt="{{ mime_type }}" />
             {% else %}
                     <img src="{{ static_url("static", "img", "mimetypes", "unknown.png") }}" alt="{% trans %}unknown{% endtrans %}" />
             {% endif %}
-                    <span class="first_line">
-                        <span class="name">{{ filename }}</span>
-                        <span class="size">{{ file_size|format_size }}</span>
-                    </span>
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="d-flex justify-content-between gap-2">
+                            <span class="name fw-bold text-break">{{ filename }}</span>
+                            <span class="size fst-italic text-nowrap">{{ file_size|format_size }}</span>
+                        </span>
             {% if mime_type is not none %}
-                    <span class="type">{{ translation.translate_mimetype(mime_type) }}</span>
+                        <span class="type d-block small text-break">{{ translation.translate_mimetype(mime_type) }}</span>
             {% endif %}
+                    </span>
                 </a>
             </li>
     {% endfor %}

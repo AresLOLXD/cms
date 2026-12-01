@@ -129,7 +129,8 @@ def css_rules(css: str) -> list[tuple[list[str], dict[str, str]]]:
 # those names and keeps the functions passed to them. A step runs one of these
 # functions ([name, name of "this", arguments...]) or a function the script
 # declares as a global ([name, null, arguments...]); the output is, for each
-# step, the calls it made.
+# step, the calls it made. "values" (optional) maps the name of a call to what
+# it returns instead of a stub.
 HARNESS = r"""
 const vm = require("vm");
 const page = JSON.parse(require("fs").readFileSync(0, "utf8"));
@@ -145,6 +146,7 @@ const stub = (name) => new Proxy({ name }, { get(_, method) {
         const full = `${name}.${method}(${plain.join(",")})`;
         calls.push(full);
         for (const a of args) if (typeof a === "function") handlers[full] = a;
+        if (page.values && full in page.values) return page.values[full];
         return stub(full);
     };
 } });
@@ -158,10 +160,15 @@ const context = {
         show() { calls.push("show " + element); } }) } },
     setTimeout: () => {}, setInterval: () => {},
 };
+context.$.post = (...args) => stub("$").post(...args);
 vm.createContext(context);
 vm.runInContext(page.script, context);
 console.log(JSON.stringify(page.steps.map(([name, self, ...args]) => {
     calls = [];
+    for (const a of args) {
+        // an event handler may stop the default action of its event
+        if (a && typeof a === "object") a.preventDefault = () => {};
+    }
     if (self === null) {
         context[name](...args);
     } else {
@@ -173,13 +180,14 @@ console.log(JSON.stringify(page.steps.map(([name, self, ...args]) => {
 """
 
 
-def run_page_script(html: str, steps: list[list]) -> list[list[str]]:
-    """Run steps on the inline script of a page; see HARNESS."""
-    script = re.search(r"(?s)<script>\s*(.*?)</script>",
-                       html[:html.index("</head>")]).group(1)
+def run_page_script(html: str, steps: list[list],
+                    values: dict[str, str] | None = None) -> list[list[str]]:
+    """Run steps on the first inline script of a page; see HARNESS."""
+    script = re.search(r"(?s)<script>\s*(.*?)</script>", html).group(1)
     result = subprocess.run(
         ["node", "-e", HARNESS], capture_output=True, text=True, check=True,
-        input=json.dumps({"script": script, "steps": steps}))
+        input=json.dumps({"script": script, "steps": steps,
+                          "values": values}))
     return json.loads(result.stdout)
 
 
@@ -406,6 +414,11 @@ class TestDetailsDialog(unittest.TestCase):
         self.assertEqual(closed["border-width"].split()[2:], ["0", "0"])
         self.assertEqual(closed["transform"], "rotate(45deg)")
         self.assertEqual(opened, {"transform": "rotate(135deg)"})
+        # a subtask without the "open" class hides its results: they all
+        # start closed
+        self.assertEqual(
+            rules["#submission_detail .subtask:not(.open) .subtask-body"],
+            {"display": "none"})
 
 
 class TestPage(unittest.TestCase):

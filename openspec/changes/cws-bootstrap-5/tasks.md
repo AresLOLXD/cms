@@ -21,9 +21,9 @@ All groups ship together: the branch merges only when group 5 is done.
 
 ## 4. Other pages and notices
 
-- [ ] 4.1 Notices created by the script, with their kinds and close button; verify the "Notices can be dismissed" scenarios with a node test of `cws_utils.js`
-- [ ] 4.2 Registration page (choice between the two uses, field errors); verify "Join with an existing user" and "A field the server refuses"
-- [ ] 4.3 Overview, communication and documentation pages and the remaining templates; verify with template tests and compare with the screenshots of 2.1
+- [x] 4.1 Notices created by the script, with their kinds and close button; verify the "Notices can be dismissed" scenarios with a node test of `cws_utils.js`
+- [x] 4.2 Registration page (choice between the two uses, field errors); verify "Join with an existing user" and "A field the server refuses"
+- [x] 4.3 Overview, communication and documentation pages and the remaining templates; verify with template tests and compare with the screenshots of 2.1
 
 ## 5. Whole change
 

@@ -9,14 +9,9 @@
     color-scheme: light;
     --surface: #ffffff;
     --text: #212529;
-    --hover-bg: #e3e3e3;
     --muted: #6e6e6e;
     --hint: #666666;
     --ended-link: #767676;
-    --emboss: rgba(255, 255, 255, 0.5);
-    --announce-text: #2a6a8c;
-    --announce-bg: #d9edf7;
-    --announce-border: #bcd8f1;
     --score-text: #000000;
     --score-0: 0, 100%, 50%;
     --score-0-100: 60, 100%, 50%;
@@ -43,14 +38,9 @@
     color-scheme: dark;
     --surface: #212529;
     --text: #dee2e6;
-    --hover-bg: #2a2f35;
     --muted: #9aa1a9;
     --hint: #aab0b7;
     --ended-link: #8a919a;
-    --emboss: transparent;
-    --announce-text: #8cc8e8;
-    --announce-bg: #1d3342;
-    --announce-border: #2f5470;
     --score-text: #dde1e6;
     --score-0: 0, 100%, 30%;
     --score-0-100: 50, 100%, 25%;
@@ -82,258 +72,45 @@ body {
 
 /** Announcements, questions, answers and messages **/
 
-/* Almost "copy" Bootstrap rules for alert-info */
+/* The timestamp floats beside the subject; the text starts below both. */
 
-div.announcement_list div.announcement,
-div.question_list div.question,
-div.question_list div.answer,
-div.question_list div.no_answer,
-div.message_list div.message {
-    padding: 14px 18px 14px 14px;
-    border-radius: 4px;
-    min-height: 18px;
-    margin-bottom: 18px;
-    text-shadow: 0 1px 0 var(--emboss);
-    color: var(--announce-text);
-    border: 1px solid var(--announce-border);
-    background-color: var(--announce-bg);
-}
-
-div.question_list div.question {
-    margin-bottom: 0;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-}
-
-div.question_list div.answer,
-div.question_list div.no_answer {
-    margin-top: 0;
-    border-top: 0;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-}
-
-
-/* Display the timestamp on the top right corner of the box */
-
-div.announcement_list div.announcement h4.subject,
-div.question_list div.question h4.subject,
-div.question_list div.answer h4.subject,
-div.message_list div.message h4.subject {
-    display: inline;
-    margin-right: 5px;
-}
-
-div.announcement_list div.announcement span.timestamp,
-div.question_list div.question span.timestamp,
-div.question_list div.answer span.timestamp,
-div.message_list div.message span.timestamp {
-    float: right;
-    margin-left: 5px;
-}
-
-/* If the subject is missing, display a note in italic */
-
-div.announcement_list div.announcement h4.subject.empty,
-div.question_list div.question h4.subject.empty,
-div.question_list div.answer h4.subject.empty,
-div.message_list div.message h4.subject.empty {
-    font-style: italic;
-}
-
-/* Add some distance between the announcement header and its content */
-/* Also make sure the line breaks in the body text are preserved */
-
-div.announcement_list div.announcement div.body,
-div.question_list div.question div.body,
-div.question_list div.answer div.body,
-div.message_list div.message div.body {
-    padding-top: 5px;
+.announcement_list .body,
+.question_list .body,
+.message_list .body {
     clear: both;
+}
+
+/* The end of a Markdown text adds no space inside its box. */
+
+.announcement_list .body > :last-child,
+.question_list .body > :last-child,
+.message_list .body > :last-child {
+    margin-bottom: 0;
+}
+
+/* The words of a Markdown table stay whole (text-break would shrink its
+   columns to a letter or two): the table is wider and its box scrolls. */
+
+.announcement_list .body table,
+.question_list .body table,
+.message_list .body table {
+    word-break: normal;
+    overflow-wrap: normal;
 }
 
 /* admin-sent messages have markdown formatting and thus don't need
  * mucking with whitespace, but user questions are plaintext */
-div.question_list div.question div.body {
+.question_list .question .body {
     white-space: pre-line;
 }
 
-/* Give some style to the "no answer" placeholder */
+/*** Task statement: a long list of languages scrolls */
 
-div.question_list div.no_answer {
-    font-size: 1.2em;
-    font-style: italic;
-    margin: 0 0 18px;
-    text-align: center;
-}
-
-/* Enhancements to the question form */
-
-div.question_submit form {
-    width: 100%;
-    margin: 0;
-}
-
-div.question_submit div.control-group:last-child {
-    margin: 0;
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 328px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 490px;
-    }
-}
-
-@media (min-width: 1200px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 660px;
-    }
-}
-
-div.question_submit textarea {
-    resize: vertical;
-    min-height: 75px;
-    max-height: 275px;
-}
-
-/** Register **/
-
-div.register_box form {
-    margin-bottom: 0;
-}
-
-div.register_box form fieldset div.control-group:last-child {
-    margin-bottom: 0;
-}
-
-div.register_box {
-    max-width: 450px;
-    margin: 20px auto;
-}
-
-/*** Task statement */
-
-.task_description .statement.no_statement {
-    font-size: 1.2em;
-    font-style: italic;
-    text-align: center;
-}
-
-.task_description .statement.one_statement {
-    text-align: center;
-}
-
-@media (max-width: 767px) {
-    .task_description .statement.many_statements .main_statements {
-        margin-bottom: 15px;
-    }
-
-    .task_description .statement.many_statements .all_statements div {
-        max-height: 280px;
-    }
-}
-
-@media (min-width: 768px) {
-    .task_description .statement.many_statements {
-        min-height: 238px;
-        position: relative;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        -moz-box-sizing: border-box;
-        box-sizing: border-box;
-        margin: 0;
-    }
-
-    .task_description .statement.many_statements .all_statements div {
-        height: 100%;
-    }
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 290px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 228px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 380px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 300px;
-    }
-}
-
-@media (min-width: 1200px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 470px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 370px;
-    }
-}
-
-.task_description .statement.many_statements .main_statements {
-    text-align: center;
-}
-
-.task_description .statement.many_statements .main_statements p {
-    text-align: left;
-}
-
-.task_description .statement.many_statements .main_statements p:last-child {
-    margin-bottom: 5px;
-}
-
-.task_description .statement.many_statements .main_statements a.btn {
-    min-width: 50%;
-    margin: 5px;
-}
-
-.task_description .statement.many_statements .all_statements {
-    padding: 5px;
-}
-
-.task_description .statement.many_statements .all_statements div {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    overflow-y: auto;
-    padding: 0;
-}
-
-.task_description .statement.many_statements .all_statements div ul {
-    margin: 5px 5px 5px 25px;
+.all_statements ul {
+    max-height: 17.5rem;
 }
 
 /*** Compilation commands */
-
-.compilation_command_cell {
-    padding: 5px !important;
-}
-
-.compilation_command {
-    display: block;
-}
 
 .compilation_command + .compilation_command {
     margin-top: 5px;
@@ -345,29 +122,28 @@ div.register_box {
     display: none;
 }
 
-/*** Token rules */
-
-td.token_rules p:last-child {
-    margin-bottom: 0;
-}
-
-/*** Notifications */
+/*** Notices added by the script: above the fixed navbar (1030) and below a
+   dialog (1050). contest.html places the area below the navbar. */
 
 .notifications {
     position: fixed;
-    top: 60px;
-    width: 0;
+    top: 0;
     right: 0;
-    bottom: 0;
-    overflow: visible;
-    z-index: 1;
+    max-height: 100%;
+    overflow-y: auto;
+    z-index: 1040;
 }
 
 .notifications .notification {
-    width: 160px;
-    float: right;
-    margin-right: 20px;
-    clear: both;
+    width: 18rem;
+    max-width: calc(100vw - 2rem);
+    margin: 0.75rem 1rem 0.25rem auto;
+}
+
+/* The open corner menu hangs from the navbar over the notices. */
+
+#navigation_bar:has(.controls_menu[open]) {
+    z-index: 1045;
 }
 
 /*** Task score */
@@ -593,89 +369,6 @@ td.token_rules p:last-child {
 #submission_detail table.testcase-list tbody tr.skipped td.outcome .outcome {
     background-color: var(--outcome-skipped-bg);
     color: var(--outcome-skipped-text);
-}
-
-
-/*** per-user time box */
-
-.per_user_time p:last-child {
-    margin-bottom: 0;
-}
-
-/*** Attachments */
-
-#attachments ul {
-    margin-left: 0;
-    list-style-type: none;
-    -webkit-column-count: 3;
-    -webkit-column-gap: 8px;
-    -moz-column-count: 3;
-    -moz-column-gap: 8px;
-    column-count: 3;
-    column-gap: 8px;
-}
-
-#attachments ul li {
-    -webkit-column-break-inside: avoid;
-    -webkit-break-inside: avoid;
-    -moz-break-inside: avoid;
-    break-inside: avoid;
-}
-
-/* this is a really ugly hack to simulate the no-break behavior on firefox */
-@-moz-document url-prefix() {
-    #attachments ul li {
-        display: table;
-        table-layout: fixed;
-        width: 100%;
-    }
-}
-
-#attachments ul li a {
-    display: block;
-    height: 36px;
-    margin-bottom: 8px;
-    padding: 6px;
-    text-align: left;
-}
-
-#attachments ul li a:hover {
-    background-color: var(--hover-bg);
-}
-
-#attachments ul li img {
-    float: left;
-    margin: 2px 8px 2px 2px;
-}
-
-#attachments ul li .first_line {
-    display: block;
-    height: 18px;
-    overflow: hidden;
-}
-
-#attachments ul li .name {
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: bold;
-}
-
-#attachments ul li .size {
-    float: right;
-    font-style: italic;
-    /* the size floats on right of the first line if there's enough space.
-       otherwise (if the name is very long) it gets shifted down,
-       "disappearing" because the first line has overflow: hidden */
-}
-
-#attachments ul li .type {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 

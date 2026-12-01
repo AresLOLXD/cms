@@ -101,10 +101,11 @@ CMS.CWSUtils.prototype.display_notification = function(type, timestamp,
                                                        level, hush) {
     // TODO somehow display timestamp, subject and text
 
-    var alert = $('<div class="alert alert-block notification">' +
-                  '<a class="close" data-dismiss="alert" href="#">×</a>' +
-                  '<h4 class="alert-heading"></h4>' +
+    var alert = $('<div class="alert alert-dismissible shadow-sm notification text-break">' +
+                  '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
+                  '<h4 class="alert-heading h5"></h4>' +
                   '</div>');
+    alert.children("button").attr("aria-label", $("#translation_close").text().trim());
 
     if (type == "message") {
         alert.children("h4").text($("#translation_new_message").text());
@@ -117,11 +118,13 @@ CMS.CWSUtils.prototype.display_notification = function(type, timestamp,
         alert.append($("<span>" + text + "</span>"));
     }
 
-    // The "warning" level is the default, so no check needed.
+    // "warning" is the default level.
     if (level == "error") {
-        alert.addClass("alert-error");
+        alert.addClass("alert-danger");
     } else if (level == "success") {
         alert.addClass("alert-success");
+    } else {
+        alert.addClass("alert-warning");
     }
 
     $("#notifications").prepend(alert);
