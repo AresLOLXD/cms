@@ -184,8 +184,8 @@ $(document).ready(function() {
                         <div class="invalid-feedback" id="password-confirm-error"></div>
                     </div>
                 </div>
-                {# shortcut: without scripts the button stays disabled with no explanation, add a translated noscript message if one is wanted #}
-                <button type="submit" class="btn btn-primary btn-lg" disabled>{% trans %}Register{% endtrans %}</button>
+                {# shortcut: without scripts the button stays disabled with no explanation, add a translated noscript message if one is wanted; autocomplete="off" keeps Firefox from restoring the button as enabled #}
+                <button type="submit" class="btn btn-primary btn-lg" disabled autocomplete="off">{% trans %}Register{% endtrans %}</button>
                 <img id="submit-button-loading" style="display: none;" src="{{ url('static', 'loading.gif') }}" alt="loading..." />
             </fieldset>
         </form>

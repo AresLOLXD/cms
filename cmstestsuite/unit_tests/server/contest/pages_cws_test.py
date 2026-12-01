@@ -269,7 +269,8 @@ class TestRegistrationPage(unittest.TestCase):
         # Protects the passwords and personal fields without the script: a
         # form sent by the browser would use GET (all of them in the URL and
         # the access logs) or, with POST, skip the check of the confirmation.
-        # A disabled default button blocks the click and the Enter key.
+        # A disabled default button blocks the click and the Enter key, and
+        # autocomplete="off" keeps Firefox from restoring it as enabled.
         html = register_page()
 
         tag = element(html, "signup")
@@ -280,7 +281,8 @@ class TestRegistrationPage(unittest.TestCase):
         self.assertEqual(
             re.findall(r'<button\b[^<>]*>|<input\b[^<>]*type="(?:submit|image)"'
                        r'[^<>]*>', form),
-            ['<button type="submit" class="btn btn-primary btn-lg" disabled>'])
+            ['<button type="submit" class="btn btn-primary btn-lg" disabled '
+             'autocomplete="off">'])
 
     def test_each_field_that_can_be_refused_has_a_place_for_the_message(self):
         # Scenario: A field the server refuses
