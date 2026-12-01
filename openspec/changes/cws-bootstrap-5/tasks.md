@@ -27,9 +27,9 @@ All groups ship together: the branch merges only when group 5 is done.
 
 ## 5. Whole change
 
-- [ ] 5.1 Add the guard test that fails when a CWS template or script still uses a Bootstrap 2 class or data attribute; verify it passes, and fails when one is added
+- [x] 5.1 Add the guard test that fails when a CWS template or script still uses a Bootstrap 2 class or data attribute; verify it passes, and fails when one is added
 - [ ] 5.2 Browser pass over every page and every scenario, in light and dark, wide and 375 px, with screenshots and no console error; check the contrast of the Bootstrap colors in use; open one AWS and one RWS page in both themes
-- [ ] 5.3 Check the fork manual under `docs/` for statements or screenshots about the old CWS look and fix them, with the translations; verify the docs build or state why nothing changed
+- [x] 5.3 Check the fork manual under `docs/` for statements or screenshots about the old CWS look and fix them, with the translations; verify the docs build or state why nothing changed
 - [ ] 5.4 Verify: `openspec validate cws-bootstrap-5 --strict`, both unit test groups, `pyflakes`, eslint on `cms/server/contest/static`, a check that every Scenario has a test, and `graphify update .`
 
 ## Workflow follow-up
