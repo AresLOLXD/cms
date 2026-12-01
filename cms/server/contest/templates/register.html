@@ -102,6 +102,9 @@ $(document).ready(function() {
         e.preventDefault();
     });
 
+    // only now: a form the browser sends by itself skips the check above
+    $("#signup button[type=submit]").prop("disabled", false);
+
 });
 </script>
 
@@ -121,7 +124,7 @@ $(document).ready(function() {
                 <button type="button" class="nav-link" id="join-pill" aria-pressed="false">{% trans %}Join contest{% endtrans %}</button>
             </li>
         </ul>
-        <form id="signup" action="{{ contest_url('register') }}">
+        <form id="signup" action="{{ contest_url('register') }}" method="POST">
             {{ xsrf_form_html|safe }}
             {% set next_page = handler.get_argument("next", none) %}
             {% if next_page is not none %}
@@ -181,7 +184,8 @@ $(document).ready(function() {
                         <div class="invalid-feedback" id="password-confirm-error"></div>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg">{% trans %}Register{% endtrans %}</button>
+                {# shortcut: without scripts the button stays disabled with no explanation, add a translated noscript message if one is wanted #}
+                <button type="submit" class="btn btn-primary btn-lg" disabled>{% trans %}Register{% endtrans %}</button>
                 <img id="submit-button-loading" style="display: none;" src="{{ url('static', 'loading.gif') }}" alt="loading..." />
             </fieldset>
         </form>
