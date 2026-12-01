@@ -2,9 +2,9 @@
    for light and once for dark (theme.js always sets data-bs-theme, which is
    what Bootstrap switches on). --surface and --text repeat Bootstrap's body
    background and text color, so contrast is checked against the real page.
-   shortcut: Bootstrap's own colors are not tokens and their contrast is not
-   checked by a test; override one with a token (and a pair in
-   theme_contrast_test.py) if one in use is below WCAG AA. */
+   shortcut: Bootstrap's own colors are not tokens and a test checks their
+   contrast only on striped rows and in alert boxes; override one with a token
+   (and a pair in theme_contrast_test.py) if one in use is below WCAG AA. */
 :root {
     color-scheme: light;
     --surface: #ffffff;
@@ -12,6 +12,7 @@
     --muted: #6e6e6e;
     --hint: #666666;
     --ended-link: #767676;
+    --details-link: #0a58ca;
     --score-text: #000000;
     --score-0: 0, 100%, 50%;
     --score-0-100: 60, 100%, 50%;
@@ -41,6 +42,7 @@
     --muted: #9aa1a9;
     --hint: #aab0b7;
     --ended-link: #8a919a;
+    --details-link: #6ea8fe;
     --score-text: #dde1e6;
     --score-0: 0, 100%, 30%;
     --score-0-100: 50, 100%, 25%;
@@ -68,6 +70,25 @@
 
 body {
     overflow-y: scroll;
+}
+
+/*** Alerts and notices: Bootstrap's link and code colors are hard to read on
+   their tints, so both take the color of the text (links stay underlined). */
+
+.alert a:not(.btn),
+.alert code {
+    color: inherit;
+}
+
+/*** "details" links of the submission and user test lists: apart from the
+   status text, and in a color that is readable on striped rows too. */
+
+td.status .details {
+    margin-left: 0.5rem;
+}
+
+td.status a.details {
+    color: var(--details-link);
 }
 
 /** Announcements, questions, answers and messages **/
@@ -116,6 +137,24 @@ body {
     margin-top: 5px;
 }
 
+/*** "Some details" table: on a phone it is set smaller so that it fits; a
+   command that is still too long for its column breaks. */
+
+@media (max-width: 575.98px) {
+    .task_description .table {
+        font-size: 0.875rem;
+    }
+
+    .task_description .table th,
+    .task_description .table td {
+        padding: 0.25rem;
+    }
+
+    .compilation_command {
+        overflow-wrap: anywhere;
+    }
+}
+
 /*** Unread count */
 
 #unread_count.no_unread {
@@ -138,6 +177,14 @@ body {
     width: 18rem;
     max-width: calc(100vw - 2rem);
     margin: 0.75rem 1rem 0.25rem auto;
+}
+
+/* An open download menu is over the notices: a notice must not take the click
+   meant for a file. */
+
+.submission_list .dropdown-menu,
+.user_test_list .dropdown-menu {
+    z-index: 1042;
 }
 
 /* The open corner menu hangs from the navbar over the notices. */

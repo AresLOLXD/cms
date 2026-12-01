@@ -189,7 +189,7 @@
                     <img src="{{ static_url("static", "img", "mimetypes", "unknown.png") }}" alt="{% trans %}unknown{% endtrans %}" />
             {% endif %}
                     <span class="flex-grow-1 overflow-hidden">
-                        <span class="d-flex justify-content-between gap-2">
+                        <span class="d-flex flex-wrap justify-content-between column-gap-2">
                             <span class="name fw-bold text-break">{{ filename }}</span>
                             <span class="size fst-italic text-nowrap">{{ file_size|format_size }}</span>
                         </span>

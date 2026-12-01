@@ -31,7 +31,7 @@ import sys
 import unittest
 
 from cmstestsuite.unit_tests.server.themecss import AWS_CSS, CWS_CSS, \
-    CWS_DARK, RWS_CSS, contrast, dark_set, light_set, read_block
+    CWS_DARK, CWS_STATIC, RWS_CSS, contrast, dark_set, light_set, read_block
 
 
 MIN_RATIO = 4.5
@@ -79,6 +79,24 @@ AWS_PAIRS = [
     ("code-function", "code-bg", "code functions"),
     ("code-important", "code-bg", "code regular expressions"),
 ]
+
+
+def bootstrap_colors(css: str, theme: str) -> dict[str, str]:
+    """Return the hex colors Bootstrap declares for a theme, as #rrggbb.
+
+    css: the vendored Bootstrap stylesheet.
+    theme: "light" or "dark".
+    return: variable name (without "--bs-") -> color.
+
+    """
+    opening = {"light": r":root,\[data-bs-theme=light\]\{",
+               "dark": r"\[data-bs-theme=dark\]\{(?=color-scheme:dark)"}
+    block = re.search(opening[theme] + r"([^}]*)\}", css).group(1)
+    return {
+        name: "#" + (value if len(value) == 6
+                     else "".join(2 * c for c in value))
+        for name, value in re.findall(
+            r"--bs-([\w-]+):#([0-9a-f]{6}|[0-9a-f]{3})(?=;|$)", block)}
 
 
 def blend(hsl_components: str, opacity: str, base: str) -> str:
@@ -137,8 +155,8 @@ class TestAwsContrast(unittest.TestCase):
 
 
 # CWS: pairs of the tokens of cws_style.css, checked in both sets. "surface" and
-# "text" repeat Bootstrap's body colors. Bootstrap's other colors are not
-# tokens and are not checked.
+# "text" repeat Bootstrap's body colors. Of Bootstrap's other colors, only the
+# striped rows and the alert boxes are checked.
 CWS_PAIRS = [
     ("text", "surface", "page text and the corner menu"),
     ("muted", "surface", "undefined scores"),
@@ -151,7 +169,13 @@ CWS_PAIRS = [
     ("outcome-partial-text", "outcome-partial-bg", "partially correct outcome"),
     ("outcome-skipped-text", "outcome-skipped-bg", "skipped testcase"),
     ("text", "subtask-bg", "subtask header"),
+    ("details-link", "surface", "details link of a list"),
 ]
+
+# CWS: Bootstrap's own backgrounds under CWS text, read from the vendored
+# stylesheet, so an upgrade that changes them is checked too.
+CWS_BOOTSTRAP = CWS_STATIC.joinpath("css", "bootstrap.min.css")
+CWS_ALERT_KINDS = ("info", "success", "warning", "danger")
 
 # CWS: the translucent score cells are drawn over the page, in striped and
 # hovered rows too: cws_style.css removes Bootstrap's table layers from them.
@@ -193,6 +217,47 @@ class TestCwsContrast(unittest.TestCase):
                           tokens["score-text"], blend(
                               tokens[hue], tokens[opacity], tokens["surface"]))
         self.assertEqual(failures, [])
+
+    def test_the_details_link_passes_on_a_striped_row(self):
+        # Scenario: Contrast in every theme (CWS)
+        css = CWS_CSS.read_text(encoding="utf-8")
+        self.assertRegex(
+            css, r"(?m)^td\.status a\.details \{\s*"
+            r"color: var\(--details-link\);\s*\}")
+        bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
+        alpha = float(re.search(
+            r"\.table\{[^}]*--bs-table-striped-bg:"
+            r"rgba\(var\(--bs-emphasis-color-rgb\), ([\d.]+)\)",
+            bootstrap).group(1))
+
+        for theme, tokens in self.sets.items():
+            stripe = composite(bootstrap_colors(bootstrap, theme)
+                               ["emphasis-color"], alpha, tokens["surface"])
+            self.assertGreaterEqual(
+                contrast(tokens["details-link"], stripe), MIN_RATIO,
+                "%s: details link on %s" % (theme, stripe))
+
+    def test_text_links_and_code_pass_in_every_notice_box(self):
+        # Scenario: Contrast in every theme (CWS)
+        # Bootstrap's link and code colors fail on the tinted boxes: there
+        # they take the color of the box's text, which is the pair to check.
+        css = CWS_CSS.read_text(encoding="utf-8")
+        self.assertRegex(
+            css, r"(?m)^\.alert a:not\(\.btn\),\s*^\.alert code \{\s*"
+            r"color: inherit;\s*\}")
+        bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
+
+        for theme in self.sets:
+            colors = bootstrap_colors(bootstrap, theme)
+            for kind in CWS_ALERT_KINDS:
+                self.assertIn(
+                    ".alert-%s{--bs-alert-color:var(--bs-%s-text-emphasis);"
+                    "--bs-alert-bg:var(--bs-%s-bg-subtle);" % ((kind,) * 3),
+                    bootstrap)
+                self.assertGreaterEqual(
+                    contrast(colors["%s-text-emphasis" % kind],
+                             colors["%s-bg-subtle" % kind]),
+                    MIN_RATIO, "%s: alert-%s" % (theme, kind))
 
 
 # RWS: foreground token, background token, what it is. "@page" is the body,

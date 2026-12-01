@@ -298,6 +298,16 @@ class TestScores(unittest.TestCase):
                     "hsla(var(--score-%s), var(--alpha-%s-hover))"
                     % (hue, alpha))
 
+    def test_the_status_text_does_not_touch_its_details_link(self):
+        # No Scenario: in both lists the two must read as two things. A
+        # margin, because a polled row has no space between them.
+        rules = {selector: declarations for selectors, declarations
+                 in css_rules(CWS_CSS.read_text(encoding="utf-8"))
+                 for selector in selectors}
+
+        self.assertEqual(rules["td.status .details"],
+                         {"margin-left": "0.5rem"})
+
     def test_a_polled_row_uses_the_markup_of_the_server(self):
         # Requirement: score updates keep working with the new markup
         # (the script that follows a submission writes the same status

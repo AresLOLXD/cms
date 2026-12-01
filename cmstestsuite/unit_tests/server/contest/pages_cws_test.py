@@ -120,6 +120,27 @@ class TestNoticeScript(unittest.TestCase):
 
 class TestNoticeArea(unittest.TestCase):
 
+    def test_an_open_download_menu_is_above_the_notices(self):
+        # Scenario: A submission with several files
+        # (a notice over the open menu takes the click meant for a file; the
+        # corner menu and a dialog stay above the download menu)
+        bootstrap = CWS_STATIC.joinpath("css", "bootstrap.min.css") \
+            .read_text(encoding="utf-8")
+        backdrop = int(re.search(
+            r"--bs-backdrop-zindex:(\d+)", bootstrap).group(1))
+        rules = {selector: declarations for selectors, declarations
+                 in css_rules(CWS_CSS.read_text(encoding="utf-8"))
+                 for selector in selectors}
+        notices = int(rules[".notifications"]["z-index"])
+        corner = int(
+            rules["#navigation_bar:has(.controls_menu[open])"]["z-index"])
+
+        for table in ("submission_list", "user_test_list"):
+            menu = int(rules[".%s .dropdown-menu" % table]["z-index"])
+            self.assertGreater(menu, notices)
+            self.assertLess(menu, corner)
+            self.assertLess(menu, backdrop)
+
     def test_the_close_label_is_translated(self):
         # Scenario: A notice added while the page is open
         # (the script has no translations: it reads them from the page)
@@ -525,6 +546,24 @@ class TestTaskStatement(unittest.TestCase):
         self.assertEqual(
             html.count('<code class="compilation_command d-block">'), 2)
 
+    def test_the_details_table_is_compact_on_a_phone(self):
+        # Scenario: A phone
+        # (at the standard size the table is wider than a phone and its text
+        # is cut; what still does not fit breaks instead of being hidden)
+        phone = re.search(
+            r"(?s)@media \(max-width: 575\.98px\) \{(.*?)\n\}",
+            CWS_CSS.read_text(encoding="utf-8")).group(1)
+        rules = {selector: declarations for selectors, declarations
+                 in css_rules(phone) for selector in selectors}
+
+        self.assertEqual(rules[".task_description .table"],
+                         {"font-size": "0.875rem"})
+        for cell in ("th", "td"):
+            self.assertEqual(rules[".task_description .table %s" % cell],
+                             {"padding": "0.25rem"})
+        self.assertEqual(rules[".compilation_command"],
+                         {"overflow-wrap": "anywhere"})
+
     def test_the_statements_are_bootstrap_buttons(self):
         # Requirement: the standard Bootstrap 5 look
         none = statement_page(())
@@ -565,6 +604,11 @@ class TestTaskStatement(unittest.TestCase):
             ["/c/tasks/sum/attachments/%s" % name
              for name in ("cases.zip", "sum.cpp")])
         self.assertEqual(grid.count('class="name fw-bold text-break"'), 2)
+        # the size moves below a name that needs the whole line, before the
+        # name is broken
+        self.assertEqual(len(re.findall(
+            r'<span class="d-flex flex-wrap justify-content-between '
+            r'column-gap-2">\s*<span class="name ', grid)), 2)
         self.assertNotIn("text-truncate", grid)
 
 
