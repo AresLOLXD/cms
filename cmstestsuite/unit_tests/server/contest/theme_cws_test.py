@@ -32,17 +32,12 @@ from unittest.mock import MagicMock, patch
 from cms.io.web_service import StaticFileHasher
 from cms.server.contest.jinja2_toolbox import CWS_ENVIRONMENT
 from cms.server.contest.server import ContestWebServer
-from cmstestsuite.unit_tests.server.themecss import CWS_CSS, CWS_STATIC, \
-    DARK_ATTRIBUTE, DARK_MEDIA, LITERAL_COLOR, light_set, read_block
+from cmstestsuite.unit_tests.server.themecss import CWS_CSS, CWS_DARK, \
+    CWS_STATIC, LITERAL_COLOR, light_set, read_block
 
 
 TEMPLATES = importlib.resources.files("cms.server.contest") \
     .joinpath("templates")
-DARK_CSS = CWS_STATIC.joinpath("cws_dark.css")
-
-# How cws_dark.css scopes its rules (:where() adds no specificity).
-MEDIA_SCOPE = ":where(%s)" % DARK_MEDIA
-ATTRIBUTE_SCOPE = ":where(%s)" % DARK_ATTRIBUTE
 
 
 def render_page(template: str, languages: int = 1, **params) -> str:
@@ -93,41 +88,6 @@ def pages() -> dict[str, str]:
     }
 
 
-def top_level_blocks(css: str) -> list[tuple[str, str]]:
-    """Return (prelude, content) of each top-level block of a stylesheet,
-    without comments."""
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    css = re.sub(r"\s+", " ", css)
-    blocks, depth, start, prelude_start = [], 0, 0, 0
-    for index, char in enumerate(css):
-        if char == "{":
-            if depth == 0:
-                start = index
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                blocks.append((css[prelude_start:start].strip(),
-                               css[start + 1:index]))
-                prelude_start = index + 1
-    return blocks
-
-
-def overlay_rules() -> tuple[list, list]:
-    """Return the rules of cws_dark.css under the media query and under the
-    data-theme attribute, with their selector scope replaced by "@"."""
-    by_media, by_attribute = [], []
-    for prelude, content in top_level_blocks(DARK_CSS.read_text("utf-8")):
-        if prelude.startswith("@media"):
-            assert prelude == "@media (prefers-color-scheme: dark)", prelude
-            by_media = [(selector.replace(MEDIA_SCOPE, "@"), body)
-                        for selector, body in top_level_blocks(content)]
-        else:
-            by_attribute.append((prelude.replace(ATTRIBUTE_SCOPE, "@"),
-                                 content))
-    return by_media, by_attribute
-
-
 class TestCwsPages(unittest.TestCase):
 
     def test_the_switch_is_on_every_page(self):
@@ -162,28 +122,23 @@ class TestCwsPages(unittest.TestCase):
             self.assertLess(script, head.index('<link rel="stylesheet"'),
                             name)
             self.assertNotIn("data-theme", html, name)
+            self.assertNotIn("data-bs-theme", html, name)
 
-    def test_the_dark_overlay_loads_after_the_other_stylesheets(self):
+    def test_the_stylesheets_load_after_bootstrap(self):
         # Scenario: Choosing Dark or Light
-        # (the overlay must come last to override Bootstrap and cws_style)
+        # (cws_style.css comes after Bootstrap, so its rules win; theme.js
+        # first; these are all the files a page loads, in this order)
         for name, html in pages().items():
-            order = [html.index(sheet) for sheet in (
-                "css/bootstrap.css", "static/cws_style.css",
-                "static/cws_dark.css")]
-            self.assertEqual(order, sorted(order), name)
+            head = html[:html.index("</head>")]
+            self.assertEqual(
+                re.findall(r'(?:src|href)="(static/[^"]+\.(?:js|css))"', head),
+                ["static/theme.js", "static/controls_menu.js",
+                 "static/css/bootstrap.min.css", "static/cws_style.css",
+                 "static/jq/jquery-3.7.1.min.js",
+                 "static/js/bootstrap.bundle.min.js",
+                 "static/cws_utils.js"], name)
 
-    def test_the_dark_overlay_recolors_the_focus_ring_in_both_halves(self):
-        # Scenario: Contrast in every theme (bootstrap.css draws the focus
-        # ring dotted #333, invisible on the dark surface)
-        for half in overlay_rules():
-            rules = [selector for selector, body in half
-                     if "outline-color: var(--dark-link)" in body]
-            self.assertEqual(len(rules), 1)
-            for control in ("a", ".btn", "select", 'input[type="checkbox"]',
-                            'input[type="radio"]', 'input[type="file"]'):
-                self.assertIn("@ %s:focus" % control, rules[0])
-
-    def test_cws_serves_the_script_and_the_overlay(self):
+    def test_cws_serves_the_script_and_the_library(self):
         # The templates refer to static_url("static", ...): CWS must search
         # cms/server/static (theme.js) and cms/server/contest/static.
         class Stop(Exception):
@@ -199,14 +154,16 @@ class TestCwsPages(unittest.TestCase):
         static_files = web_service_init.call_args.args[2]["static_files"]
         make_url = StaticFileHasher(static_files).make(
             lambda *parts: "/".join(parts))
-        for name in ("theme.js", "cws_dark.css"):
-            self.assertRegex(make_url("static", name),
-                             r"^static/%s\?h=" % re.escape(name))
+        for parts in (("theme.js",), ("css", "bootstrap.min.css"),
+                      ("js", "bootstrap.bundle.min.js")):
+            self.assertRegex(make_url("static", *parts),
+                             r"^static/%s\?h=" % re.escape("/".join(parts)))
 
     def test_ended_contest_link_uses_a_class_not_a_literal_color(self):
         # Scenario: Contrast in every theme (the ended-contest link)
         html = contest_list_page()
-        self.assertEqual(html.count('class="ended"'), 1)
+        self.assertEqual(
+            len(re.findall(r'class="[^"]*\bended\b[^"]*"', html)), 1)
         found = []
         for template in TEMPLATES.rglob("*.html"):
             source = template.read_text(encoding="utf-8")
@@ -223,34 +180,36 @@ class TestCwsStylesheets(unittest.TestCase):
     def setUp(self):
         self.css = CWS_CSS.read_text(encoding="utf-8")
 
-    def test_dark_set_is_declared_for_the_system_and_for_the_choice(self):
+    def test_the_tokens_are_declared_once_per_theme(self):
         # Scenario: System prefers dark
         # Scenario: Choosing Dark or Light
-        # (the same tokens, with the same values, under both selectors)
-        by_media = read_block(self.css, DARK_MEDIA)
-        by_attribute = read_block(self.css, DARK_ATTRIBUTE)
-        self.assertGreater(len(by_media), 0)
-        self.assertEqual(by_media, by_attribute)
-        self.assertNotEqual(by_media, light_set(self.css))
+        # (theme.js puts either one in data-bs-theme: one dark block serves
+        # both)
+        light = light_set(self.css)
+        dark = read_block(self.css, CWS_DARK)
+        self.assertEqual(set(light), set(dark))
+        self.assertNotEqual(light, dark)
+        for name in light:
+            declarations = re.findall(
+                r"^\s*--%s:" % re.escape(name), self.css, re.M)
+            self.assertEqual(len(declarations), 2, name)
 
-    def test_dark_applies_by_media_query_only_without_a_light_choice(self):
-        # Scenario: System prefers light or nothing
-        # (the light values are the default, in a plain :root; dark comes
-        # through the media query, and not while the choice is Light)
-        self.assertRegex(
-            self.css, r"@media \(prefers-color-scheme: dark\) \{\s*%s \{"
-            % re.escape(DARK_MEDIA))
-        self.assertEqual(self.css.count("--surface:"), 3)
+    def test_cws_styles_do_not_use_the_system_media_query(self):
+        # Scenario: CWS without scripts
+        # (without theme.js there is no data-bs-theme; a stylesheet that
+        # followed the system on its own would mix light and dark parts)
+        for sheet in (("cws_style.css",), ("css", "bootstrap.min.css")):
+            self.assertFalse(
+                "prefers-color-scheme" in CWS_STATIC.joinpath(*sheet)
+                .read_text(encoding="utf-8"), sheet)
 
     def test_native_controls_follow_the_theme(self):
         # Scenario: Dark native controls
-        self.assertRegex(self.css, r'(?m)^:root \{\s*color-scheme: light dark;')
+        self.assertRegex(self.css, r"(?m)^:root \{\s*color-scheme: light;")
         self.assertRegex(
-            self.css, r'(?s)\[data-theme="light"\] \{\s*color-scheme: light;')
-        self.assertRegex(
-            self.css, r'(?s)\[data-theme="dark"\] \{\s*color-scheme: dark;')
-        self.assertRegex(self.css, r"(?s)%s \{\s*color-scheme: dark;" %
-                         re.escape(DARK_MEDIA))
+            self.css,
+            r"(?m)^%s \{\s*color-scheme: dark;" % re.escape(CWS_DARK))
+        self.assertEqual(self.css.count("color-scheme:"), 2)
 
     def test_no_literal_color_is_left_outside_the_tokens(self):
         # Scenario: The three servers cover their pages (CWS)
@@ -261,52 +220,12 @@ class TestCwsStylesheets(unittest.TestCase):
         css = css.replace("hsla(var(", "")
         self.assertEqual(LITERAL_COLOR.findall(css), [])
 
-    def test_overlay_has_no_rule_outside_the_dark_scopes(self):
+    def test_every_token_is_declared_and_read(self):
         # Scenario: The three servers cover their pages (CWS)
-        # (a rule in the overlay that is not scoped would also change the
-        # light theme)
-        by_media, by_attribute = overlay_rules()
-        self.assertGreater(len(by_media), 0)
-        for selector, _ in by_media + by_attribute:
-            for part in selector.split(","):
-                self.assertTrue(part.strip().startswith("@ "), part)
-
-    def test_overlay_is_the_same_for_the_system_and_for_the_choice(self):
-        # Scenario: System prefers dark
-        # Scenario: Choosing Dark or Light
-        by_media, by_attribute = overlay_rules()
-        self.assertEqual(by_media, by_attribute)
-
-    def test_overlay_takes_its_colors_from_the_tokens(self):
-        # Scenario: The three servers cover their pages (CWS)
-        overlay = re.sub(r"/\*.*?\*/", "", DARK_CSS.read_text("utf-8"),
-                         flags=re.S)
-        self.assertEqual(LITERAL_COLOR.findall(overlay), [])
-        dark = read_block(self.css, DARK_ATTRIBUTE)
-        for source in (overlay, self.css):
-            for token in re.findall(r"var\(--([\w-]+)\)", source):
-                self.assertIn(token, dark)
-
-    def test_overlay_covers_the_surfaces_the_templates_use(self):
-        # Scenario: The three servers cover their pages (CWS)
-        selectors = {part.strip() for selector, _ in overlay_rules()[1]
-                     for part in selector.split(",")}
-        for covered in ("body", ".navbar-inner", ".table", ".btn-primary",
-                        ".btn-warning", ".alert-error", ".alert-success",
-                        ".well", ".hero-unit", ".modal", ".nav-tabs",
-                        "pre"):
-            self.assertTrue(
-                any(s.startswith("@ %s" % covered) for s in selectors),
-                covered)
-        self.assertTrue(
-            any("input[type=\"text\"]" in s for s in selectors))
-
-    def test_chevrons_are_inverted_in_dark(self):
-        # Scenario: CWS chevrons and RWS ticks
-        # (the glyphicons sprite is dark; the white variant is not needed)
-        rules = dict(overlay_rules()[1])
-        body = rules["@ .icon-chevron-right, @ .icon-chevron-down"]
-        self.assertIn("filter: invert(1)", body)
+        # (a rule reading a missing token has no color; a token no rule reads
+        # is a leftover whose contrast check proves nothing)
+        read = set(re.findall(r"var\(--(?!bs-)([\w-]+)\)", self.css))
+        self.assertEqual(read, set(read_block(self.css, CWS_DARK)))
 
 
 if __name__ == "__main__":

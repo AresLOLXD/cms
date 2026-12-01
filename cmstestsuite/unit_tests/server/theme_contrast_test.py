@@ -31,7 +31,7 @@ import sys
 import unittest
 
 from cmstestsuite.unit_tests.server.themecss import AWS_CSS, CWS_CSS, \
-    RWS_CSS, contrast, dark_set, light_set
+    CWS_DARK, CWS_STATIC, RWS_CSS, contrast, dark_set, light_set, read_block
 
 
 MIN_RATIO = 4.5
@@ -79,6 +79,24 @@ AWS_PAIRS = [
     ("code-function", "code-bg", "code functions"),
     ("code-important", "code-bg", "code regular expressions"),
 ]
+
+
+def bootstrap_colors(css: str, theme: str) -> dict[str, str]:
+    """Return the hex colors Bootstrap declares for a theme, as #rrggbb.
+
+    css: the vendored Bootstrap stylesheet.
+    theme: "light" or "dark".
+    return: variable name (without "--bs-") -> color.
+
+    """
+    opening = {"light": r":root,\[data-bs-theme=light\]\{",
+               "dark": r"\[data-bs-theme=dark\]\{(?=color-scheme:dark)"}
+    block = re.search(opening[theme] + r"([^}]*)\}", css).group(1)
+    return {
+        name: "#" + (value if len(value) == 6
+                     else "".join(2 * c for c in value))
+        for name, value in re.findall(
+            r"--bs-([\w-]+):#([0-9a-f]{6}|[0-9a-f]{3})(?=;|$)", block)}
 
 
 def blend(hsl_components: str, opacity: str, base: str) -> str:
@@ -136,15 +154,14 @@ class TestAwsContrast(unittest.TestCase):
         self.assertEqual(failures, [])
 
 
-# CWS: pairs of the tokens of cws_style.css, checked in both sets. Bootstrap's
-# own light colors are not tokens (about 800 of them) and are not checked.
+# CWS: pairs of the tokens of cws_style.css, checked in both sets. "surface" and
+# "text" repeat Bootstrap's body colors. Of Bootstrap's other colors, only the
+# striped rows and the alert boxes are checked.
 CWS_PAIRS = [
-    ("text", "surface", "page text, countdown and server time"),
-    ("muted", "surface", "undefined scores, countdown labels"),
+    ("text", "surface", "page text and the corner menu"),
+    ("muted", "surface", "undefined scores"),
     ("hint", "surface", "subtask dependency note"),
     ("ended-link", "surface", "link of an ended contest"),
-    ("text", "hover-bg", "hovered attachment"),
-    ("announce-text", "announce-bg", "announcements, questions, messages"),
     ("outcome-undefined-text", "outcome-undefined-bg", "undefined outcome"),
     ("outcome-correct-text", "outcome-correct-bg", "correct outcome"),
     ("outcome-notcorrect-text", "outcome-notcorrect-bg",
@@ -152,54 +169,16 @@ CWS_PAIRS = [
     ("outcome-partial-text", "outcome-partial-bg", "partially correct outcome"),
     ("outcome-skipped-text", "outcome-skipped-bg", "skipped testcase"),
     ("text", "subtask-bg", "subtask header"),
+    ("details-link", "surface", "details link of a list"),
 ]
 
-# CWS: pairs of the colors that only cws_dark.css uses (dark- tokens), so
-# they are checked in the dark set only.
-CWS_DARK_PAIRS = [
-    ("dark-link", "surface", "links"),
-    ("dark-link", "dark-panel", "links in wells and hero units"),
-    ("dark-link", "dark-stripe", "links in striped rows"),
-    ("dark-link", "hover-bg", "links in hovered rows and attachments"),
-    ("dark-link-hover", "surface", "hovered links"),
-    ("dark-link-hover", "hover-bg", "hovered links in hovered rows"),
-    ("dark-navbar-text", "dark-navbar-bg", "navbar text and brand"),
-    ("text", "dark-stripe", "striped table rows"),
-    ("text", "hover-bg", "hovered table rows"),
-    ("text", "dark-panel", "wells, hero units, code blocks, modal footers"),
-    ("dark-code-text", "dark-panel", "inline code"),
-    ("muted", "surface", "muted text, nav headers"),
-    ("muted", "dark-stripe", "undefined scores in striped rows"),
-    ("muted", "hover-bg", "undefined scores in hovered rows"),
-    ("hint", "surface", "help blocks"),
-    ("dark-field-text", "dark-field-bg", "form fields"),
-    ("dark-field-text", "dark-field-off", "disabled form fields"),
-    ("dark-placeholder", "dark-field-bg", "placeholders"),
-    ("dark-error-text", "dark-field-bg", "fields with an error"),
-    ("dark-error-text", "surface", "labels and help of fields with an error"),
-    ("text", "dark-btn-bg", "plain button"),
-    ("text", "dark-btn-hover", "plain button, hovered or disabled"),
-    ("dark-btn-text", "dark-btn-bg", "labels"),
-    ("dark-btn-text", "dark-primary", "primary button, active nav entry"),
-    ("dark-btn-text", "dark-primary-hover", "primary button, hovered"),
-    ("dark-btn-text", "dark-info", "info button"),
-    ("dark-btn-text", "dark-info-hover", "info button, hovered"),
-    ("dark-btn-text", "dark-warning", "warning button, unread counter"),
-    ("dark-btn-text", "dark-warning-hover", "warning button, hovered"),
-    ("dark-btn-text", "dark-danger", "danger button"),
-    ("dark-btn-text", "dark-danger-hover", "danger button, hovered"),
-    ("dark-btn-text", "dark-success", "success button"),
-    ("dark-btn-text", "dark-success-hover", "success button, hovered"),
-    ("dark-warn-text", "dark-warn-bg", "alert"),
-    ("dark-error-text", "dark-error-bg", "error alert"),
-    ("dark-success-text", "dark-success-bg", "success alert"),
-]
+# CWS: Bootstrap's own backgrounds under CWS text, read from the vendored
+# stylesheet, so an upgrade that changes them is checked too.
+CWS_BOOTSTRAP = CWS_STATIC.joinpath("css", "bootstrap.min.css")
+CWS_ALERT_KINDS = ("info", "success", "warning", "danger")
 
-# CWS: the translucent score cells are drawn over the page (and, in dark,
-# over the striped rows).
-# shortcut: in light the rows are Bootstrap's (#f9f9f9 stripes, #f5f5f5 hover,
-# not tokens), so the cells are checked over the page only; add them if the
-# light rows ever become tokens.
+# CWS: the translucent score cells are drawn over the page, in striped and
+# hovered rows too: cws_style.css removes Bootstrap's table layers from them.
 CWS_SCORE_HUES = ("score-0", "score-0-100", "score-100")
 CWS_SCORE_OPACITIES = ("alpha-public", "alpha-public-hover", "alpha-total",
                        "alpha-total-hover")
@@ -209,16 +188,14 @@ class TestCwsContrast(unittest.TestCase):
 
     def setUp(self):
         css = CWS_CSS.read_text(encoding="utf-8")
-        self.sets = {"light": light_set(css), "dark": dark_set(css)}
+        self.sets = {"light": light_set(css),
+                     "dark": read_block(css, CWS_DARK)}
 
-    def test_light_is_in_the_dark_set_and_the_rest_is_dark_only(self):
-        # Not a Scenario of its own: a token missing from the dark set would
-        # make the contrast check below meaningless for it.
-        light, dark = set(self.sets["light"]), set(self.sets["dark"])
-        self.assertGreater(len(light), 0)
-        self.assertEqual({t for t in dark - light if not t.startswith("dark-")},
-                         set())
-        self.assertEqual(light - dark, set())
+    def test_light_and_dark_define_the_same_tokens(self):
+        # Not a Scenario of its own: a token missing from one set would make
+        # the contrast check below meaningless for it.
+        self.assertEqual(set(self.sets["light"]), set(self.sets["dark"]))
+        self.assertGreater(len(self.sets["light"]), 0)
 
     def test_every_pair_passes_in_both_themes(self):
         # Scenario: Contrast in every theme (CWS)
@@ -231,18 +208,56 @@ class TestCwsContrast(unittest.TestCase):
                 failures.append("%s: %s is %.2f" % (theme, what, ratio))
 
         for theme, tokens in self.sets.items():
-            pairs = CWS_PAIRS + (CWS_DARK_PAIRS if theme == "dark" else [])
-            for foreground, background, what in pairs:
+            for foreground, background, what in CWS_PAIRS:
                 check(theme, "%s (%s on %s)" % (what, foreground, background),
                       tokens[foreground], tokens[background])
-            bases = ["surface"] + (["dark-stripe"] if theme == "dark" else [])
             for hue in CWS_SCORE_HUES:
                 for opacity in CWS_SCORE_OPACITIES:
-                    for base in bases:
-                        check(theme, "text on %s at %s over %s" % (
-                            hue, opacity, base), tokens["score-text"],
-                            blend(tokens[hue], tokens[opacity], tokens[base]))
+                    check(theme, "text on %s at %s" % (hue, opacity),
+                          tokens["score-text"], blend(
+                              tokens[hue], tokens[opacity], tokens["surface"]))
         self.assertEqual(failures, [])
+
+    def test_the_details_link_passes_on_a_striped_row(self):
+        # Scenario: Contrast in every theme (CWS)
+        css = CWS_CSS.read_text(encoding="utf-8")
+        self.assertRegex(
+            css, r"(?m)^td\.status a\.details \{\s*"
+            r"color: var\(--details-link\);\s*\}")
+        bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
+        alpha = float(re.search(
+            r"\.table\{[^}]*--bs-table-striped-bg:"
+            r"rgba\(var\(--bs-emphasis-color-rgb\), ([\d.]+)\)",
+            bootstrap).group(1))
+
+        for theme, tokens in self.sets.items():
+            stripe = composite(bootstrap_colors(bootstrap, theme)
+                               ["emphasis-color"], alpha, tokens["surface"])
+            self.assertGreaterEqual(
+                contrast(tokens["details-link"], stripe), MIN_RATIO,
+                "%s: details link on %s" % (theme, stripe))
+
+    def test_text_links_and_code_pass_in_every_notice_box(self):
+        # Scenario: Contrast in every theme (CWS)
+        # Bootstrap's link and code colors fail on the tinted boxes: there
+        # they take the color of the box's text, which is the pair to check.
+        css = CWS_CSS.read_text(encoding="utf-8")
+        self.assertRegex(
+            css, r"(?m)^\.alert a:not\(\.btn\),\s*^\.alert code \{\s*"
+            r"color: inherit;\s*\}")
+        bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
+
+        for theme in self.sets:
+            colors = bootstrap_colors(bootstrap, theme)
+            for kind in CWS_ALERT_KINDS:
+                self.assertIn(
+                    ".alert-%s{--bs-alert-color:var(--bs-%s-text-emphasis);"
+                    "--bs-alert-bg:var(--bs-%s-bg-subtle);" % ((kind,) * 3),
+                    bootstrap)
+                self.assertGreaterEqual(
+                    contrast(colors["%s-text-emphasis" % kind],
+                             colors["%s-bg-subtle" % kind]),
+                    MIN_RATIO, "%s: alert-%s" % (theme, kind))
 
 
 # RWS: foreground token, background token, what it is. "@page" is the body,

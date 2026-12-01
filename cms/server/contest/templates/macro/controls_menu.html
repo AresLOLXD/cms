@@ -12,10 +12,10 @@
             <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>
         </svg>
     </summary>
-    <div class="controls_panel">
+    <div class="controls_panel vstack gap-2">
         {% include "macro/theme_switch.html" %}
 {% if in_navbar and available_translations|length > 1 %}
-        <select id="lang" class="form-control btn btn-info" onchange="utils.switch_lang()">
+        <select id="lang" class="form-select" onchange="utils.switch_lang()">
             <option value=""{% if cookie_translation is none %} selected{% endif %}>{% trans lang=automatic_translation.name %}Automatic ({{ lang }}){% endtrans %}</option>
         {% for lang_code, t in available_translations|dictsort(by="key") %}
             <option value="{{ lang_code }}"{% if t == cookie_translation %} selected{% endif %}>{{ t.name }}</option>
@@ -23,7 +23,7 @@
         </select>
 {% endif %}
 {% if in_navbar and participation is defined %}
-        <form action="{{ contest_url("logout") }}" method="POST">
+        <form class="d-grid" action="{{ contest_url("logout") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <button type="submit" class="btn btn-warning">{% trans %}Logout{% endtrans %}</button>
         </form>

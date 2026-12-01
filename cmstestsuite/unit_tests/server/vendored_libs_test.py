@@ -35,19 +35,15 @@ from pathlib import Path
 ROOT = Path(importlib.util.find_spec("cms").origin).parent.parent
 
 # path -> (version, license, text of the file that proves the version).
-# shortcut: bootstrap.js carries no version, so its entry checks only the
-# 2012 Twitter copyright of the 2.0.x line; update it by hand with the others.
 VENDORED = {
     "cms/server/static/jq/jquery-3.7.1.min.js":
         ("3.7.1", "MIT", "jQuery v3.7.1"),
     "cmsranking/static/lib/jquery.js":
         ("3.7.1", "MIT", "jQuery v3.7.1"),
-    "cms/server/static/jq/jquery-migrate-3.3.2.min.js":
-        ("3.3.2", "MIT", "jQuery Migrate v3.3.2"),
-    "cms/server/contest/static/css/bootstrap.css":
-        ("2.0.4", "Apache-2.0", "Bootstrap v2.0.4"),
-    "cms/server/contest/static/js/bootstrap.js":
-        ("2.0.4", "Apache-2.0", "Copyright 2012 Twitter"),
+    "cms/server/contest/static/css/bootstrap.min.css":
+        ("5.3.9", "MIT", "Bootstrap  v5.3.9"),
+    "cms/server/contest/static/js/bootstrap.bundle.min.js":
+        ("5.3.9", "MIT", "Bootstrap v5.3.9"),
     "cms/server/admin/static/chart.umd.min.js":
         ("4.6.2", "MIT", "Chart.js v4.6.2"),
     "cms/server/admin/static/prism.js":

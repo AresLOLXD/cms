@@ -38,30 +38,27 @@ var TASK_LANGUAGES = {
 $(document).on("click", ".submission_list tbody tr td.status .details", function (event) {
     var submission_id = $(this).parent().parent().attr("data-submission");
     var modal = $("#submission_detail");
-    var modal_body = modal.children(".modal-body");
-    modal_body.html('<div class="loading"><img src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
-    modal_body.load(utils.contest_url("tasks", "{{ task.name }}", "submissions", submission_id, "details"), function(response, status, xhr) {
+    // A new element for each opening: .load() fills its target before any check
+    // can run, so a late answer must find an element that has left the page.
+    var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
+    content.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
+    content.load(utils.contest_url("tasks", "{{ task.name }}", "submissions", submission_id, "details"), function(response, status, xhr) {
         if(status != "success") {
             $(this).html("{% trans %}Error loading details, please refresh the page.{% endtrans %}");
             return;
         }
-        $(".score_details .subtask .subtask-head").each(function () {
-            $(this).prepend("<i class=\"icon-chevron-right\"></i>");
-        });
-        $(".score_details .subtask .subtask-head").click(function () {
+        var details = $(this);
+        details.find(".score_details .subtask .subtask-head").click(function () {
             $(this).parent().toggleClass("open");
-            if ($(this).parent().hasClass("open")) {
-                $(this).children("i").removeClass("icon-chevron-right").addClass("icon-chevron-down");
-            } else {
-                $(this).children("i").removeClass("icon-chevron-down").addClass("icon-chevron-right");
-            }
         });
-        $(".score_details table.testcase-list").addClass("table table-bordered table-striped");
-        $(".score_details table.testcase-list tbody tr:not(.undefined) td.outcome").each(function () {
+        // The score type's html has only CMS class names; each table scrolls sideways by itself.
+        details.find(".score_details table.testcase-list").addClass("table table-bordered table-striped")
+            .wrap('<div class="table-responsive"></div>');
+        details.find(".score_details table.testcase-list tbody tr:not(.undefined) td.outcome").each(function () {
             $(this).html("<span class=\"outcome\">" + $(this).text() + "</span>");
         });
     });
-    modal.modal("show");
+    bootstrap.Modal.getOrCreateInstance(modal[0]).show();
 });
 
 function is_status_terminal (status) {
@@ -108,7 +105,7 @@ update_score = function(score_elem, task_score_elem,
     task_score_span.text(task_score_message);
     if (task_score_is_partial) {
         task_score_span.append(
-            $("<img class=\"details\" src=\"{{ static_url("static", "loading.gif") }}\"/>"));
+            $("<img class=\"ms-1\" src=\"{{ static_url("static", "loading.gif") }}\"/>"));
     }
     task_score_elem.removeClass("undefined");
     task_score_elem.removeClass("score_0");
@@ -124,10 +121,10 @@ update_scores = function (submission_id, data) {
     var terminal_status = is_status_terminal(data["status"]);
     if (!terminal_status) {
         row.children("td.status").append(
-            $("<img class=\"details\" src=\"{{ static_url("static", "loading.gif") }}\"/>"));
+            $("<img class=\"details float-end\" src=\"{{ static_url("static", "loading.gif") }}\"/>"));
     } else {
         row.children("td.status").append(
-            $("<a class=\"details\">{% trans %}details{% endtrans %}</a>"));
+            $("<a class=\"details float-end\">{% trans %}details{% endtrans %}</a>"));
     }
     if (terminal_status) {
         update_score(
@@ -197,21 +194,22 @@ $(document).ready(function () {
 
 {% block core %}
 
-<div class="span9 task_submissions">
+<div class="col-lg-9 task_submissions">
 
-<div class="page-header">
-    <h1>{% trans name=task.title, short_name=task.name %}{{ name }} ({{ short_name }}) <small>submissions</small>{% endtrans %}</h1>
+<div class="border-bottom pb-2 mb-3">
+    <h1 class="text-break">{% trans name=task.title, short_name=task.name %}{{ name }} ({{ short_name }}) <small>submissions</small>{% endtrans %}</h1>
 </div>
 
 {% if score_type is defined %}
     {% set two_task_scores = score_type.max_public_score > 0
         and score_type.max_public_score < score_type.max_score %}
-<div class="task_score_container row-fluid">
+<div class="task_score_container row g-3 mb-3 fw-bold text-center">
 
     {% if score_type.max_public_score > 0 %}
         {# Show the public score (alone, if everything is public or tokens are disabled, or together with the tokened score). #}
+    <div class="{{ "col-sm-6" if two_task_scores else "col-12" }}">
     <div id="task_score_public"
-         class="{{ "span6" if two_task_scores else "span12" }} well well-small task_score {{ get_score_class(public_score, score_type.max_public_score) }}">
+         class="card h-100 p-2 align-items-center task_score {{ get_score_class(public_score, score_type.max_public_score) }}">
         <span>
         {% if score_type.max_public_score == score_type.max_score %}
             {% trans %}Score:{% endtrans %}
@@ -219,20 +217,21 @@ $(document).ready(function () {
             {% trans %}Public score:{% endtrans %}
         {% endif %}
         </span>
-      <br/>
         <span class="score">
             {{ score_type.format_score(public_score, score_type.max_public_score, none, translation=translation) }}
         {% if is_score_partial %}
-            <img src="{{ static_url("static", "loading.gif") }}" />
+            <img class="ms-1" src="{{ static_url("static", "loading.gif") }}" />
         {% endif %}
         </span>
+    </div>
     </div>
     {% endif %}
 
     {% if score_type.max_public_score < score_type.max_score %}
         {# Show the tokened score (alone if everything is non-public, or together with the public score). #}
+    <div class="{{ "col-sm-6" if two_task_scores else "col-12" }}">
     <div id="task_score_tokened"
-         class="{{ "span6" if two_task_scores else "span12" }}  well well-small task_score {{ get_score_class(tokened_score, score_type.max_score) if can_use_tokens else "undefined" }}">
+         class="card h-100 p-2 align-items-center task_score {{ get_score_class(tokened_score, score_type.max_score) if can_use_tokens else "undefined" }}">
         <span>
         {% if can_use_tokens %}
             {% trans %}Score of tokened submissions:{% endtrans %}
@@ -240,17 +239,17 @@ $(document).ready(function () {
             {% trans %}Total score:{% endtrans %}
         {% endif %}
         </span>
-      <br/>
         <span class="score">
         {% if can_use_tokens %}
             {{ score_type.format_score(tokened_score, score_type.max_score, none, translation=translation) }}
             {% if is_score_partial %}
-            <img src="{{ static_url("static", "loading.gif") }}" />
+            <img class="ms-1" src="{{ static_url("static", "loading.gif") }}" />
             {% endif %}
         {% else %}
             {% trans %}N/A{% endtrans %}
         {% endif %}
         </span>
+    </div>
     </div>
     {% endif %}
 
@@ -259,7 +258,7 @@ $(document).ready(function () {
 
 {% if actual_phase == 0 or actual_phase == 3 or participation.unrestricted or (0 <= actual_phase <= 3 and contest.allow_unofficial_submission_before_analysis_mode) %}
 
-<h2 style="margin-bottom: 10px">{% trans %}Submit a solution{% endtrans %}</h2>
+<h2 class="mb-2">{% trans %}Submit a solution{% endtrans %}</h2>
 
   {% set task_type = get_task_type(dataset=task.active_dataset) %}
   {% if task_type.ALLOW_PARTIAL_SUBMISSION %}
@@ -267,66 +266,50 @@ $(document).ready(function () {
   {% endif %}
 
   {% if submissions_left is not none %}
-    <div class="span5">
-        <p>
+    <p>
         {% trans submissions_left=submissions_left %}You can submit {{ submissions_left }} more solution(s).{% endtrans %}
-        </p>
-    </div>
+    </p>
   {% endif %}
 
-<div id="submit_solution" class="row">
-    <div class="span5">
-        <form class="form-horizontal" enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "submit") }}" method="POST">
+<div id="submit_solution" class="row g-3">
+    <div class="col-md-6">
+        <form enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "submit") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <fieldset>
   {% for filename in task.submission_format %}
-                <div class="control-group">
-                    <label class="control-label" for="input{{ loop.index0 }}">{{ filename|replace(".%l", ": ") }}</label>
-                    <div class="controls">
-                        <input type="file" class="input-xlarge"
-                               id="input{{ loop.index0 }}" name="{{ filename }}"
-                               onchange="CMS.CWSUtils.filter_languages($(this).parents('form').find('select[name=language] option'),
-                                                                       $(this).parents('form').find('input[type=file]'), TASK_LANGUAGES)"/>
-                    </div>
+                <div class="mb-2">
+                    <label class="form-label text-break" for="input{{ loop.index0 }}">{{ filename|replace(".%l", ": ") }}</label>
+                    <input type="file" class="form-control"
+                           id="input{{ loop.index0 }}" name="{{ filename }}"
+                           onchange="CMS.CWSUtils.filter_languages($(this).parents('form').find('select[name=language] option'),
+                                                                   $(this).parents('form').find('input[type=file]'), TASK_LANGUAGES)"/>
                 </div>
   {% endfor %}
   {% if task.submission_format|any("endswith", ".%l") %}
-                <div class="control-group">
-                    <div class="controls">
-                        <select name="language">
+                <div class="mb-2">
+                    <select class="form-select" name="language">
   {% for lang in task.get_allowed_languages() or [] %}
-                            <option value="{{ lang }}">{{ lang }}</option>
+                        <option value="{{ lang }}">{{ lang }}</option>
   {% endfor %}
-                        </select>
-                    </div>
+                    </select>
                 </div>
   {% endif %}
-                <div class="control-group">
-                    <div class="controls">
-                        <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
-                        <button type="reset" class="btn">{% trans %}Reset{% endtrans %}</button>
-                    </div>
-                </div>
+                <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
+                <button type="reset" class="btn btn-secondary">{% trans %}Reset{% endtrans %}</button>
             </fieldset>
         </form>
     </div>
   {% if task.submission_format|length > 1 and not task.submission_format|any("endswith", ".%l") %}
-    <div class="span4">
-        <form class="form-horizontal" enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "submit") }}" method="POST">
+    <div class="col-md-6">
+        <form enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "submit") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <fieldset>
-                <div class="control-group">
-                    <label class="control-label" for="input_zip">{% trans %}submission.zip{% endtrans %}</label>
-                    <div class="controls">
-                        <input type="file" class="input-xlarge" id="input_zip" name="submission"/>
-                    </div>
+                <div class="mb-2">
+                    <label class="form-label" for="input_zip">{% trans %}submission.zip{% endtrans %}</label>
+                    <input type="file" class="form-control" id="input_zip" name="submission"/>
                 </div>
-                <div class="control-group">
-                    <div class="controls">
-                        <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
-                        <button type="reset" class="btn">{% trans %}Reset{% endtrans %}</button>
-                    </div>
-                </div>
+                <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
+                <button type="reset" class="btn btn-secondary">{% trans %}Reset{% endtrans %}</button>
             </fieldset>
         </form>
     </div>
@@ -335,10 +318,10 @@ $(document).ready(function () {
 
 {% endif %}
 
-<h2 style="margin: 40px 0 10px">{% trans %}Previous submissions{% endtrans %}</h2>
+<h2 class="mt-5 mb-2">{% trans %}Previous submissions{% endtrans %}</h2>
 
 {% if can_use_tokens_in_contest and actual_phase == 0 %}
-<div style="padding-bottom:10px">
+<div class="mb-2">
     {% if not can_use_tokens %}
         {% trans %}Tokens are not allowed on this task.{% endtrans %}
     {% elif can_play_token %}
@@ -416,15 +399,20 @@ $(document).ready(function () {
     submissions_download_allowed,
     true) }}
 
-<div class="modal fade hide wide" id="submission_detail">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">&#xD7;</button>
-        <h3>{% trans %}Submission details{% endtrans %}</h3>
-    </div>
-    <div class="modal-body">
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn" data-dismiss="modal">{% trans %}Close{% endtrans %}</a>
+{# tabindex: the dialog takes the focus, so the Escape key reaches it #}
+<div class="modal fade" id="submission_detail" tabindex="-1" aria-labelledby="submission_detail_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title fs-5" id="submission_detail_title">{% trans %}Submission details{% endtrans %}</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans %}Close{% endtrans %}"></button>
+            </div>
+            <div class="modal-body">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans %}Close{% endtrans %}</button>
+            </div>
+        </div>
     </div>
 </div>
 

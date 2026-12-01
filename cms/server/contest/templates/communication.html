@@ -3,10 +3,10 @@
 {% set page = "communication" %}
 
 {% block core %}
-<div class="span9">
+<div class="col-lg-9">
 
 
-<div class="page-header">
+<div class="border-bottom pb-2 mb-3">
     <h1>{% trans %}Communication{% endtrans %}</h1>
 </div>
 
@@ -14,15 +14,15 @@
 <h2>{% trans %}Announcements{% endtrans %}</h2>
 <div class="announcement_list">
     {% for msg in contest.announcements|reverse %}
-    <div class="announcement">
+    <div class="announcement alert alert-info text-break">
         {% if msg.subject|length > 0 %}
-        <h4 class="subject">{{ msg.subject }}</h4>
+        <h4 class="subject d-inline h5 me-1">{{ msg.subject }}</h4>
         {% else %}
-        <h4 class="subject empty">{% trans %}(no subject){% endtrans %}</h4>
+        <h4 class="subject empty d-inline h5 me-1 fst-italic">{% trans %}(no subject){% endtrans %}</h4>
         {% endif %}
-        <span class="timestamp">{{ msg.timestamp|format_datetime_smart }}</span>
+        <span class="timestamp float-end ms-1">{{ msg.timestamp|format_datetime_smart }}</span>
         {% if msg.text|length > 0 %}
-        <div class="body">{{ msg.text | markdown }}</div>
+        <div class="body overflow-auto">{{ msg.text | markdown }}</div>
         {% endif %}
     </div>
     {% endfor %}
@@ -34,68 +34,62 @@
 {% if questions_enabled %}
 
 <h2>{% trans %}Questions{% endtrans %}</h2>
-<div class="well question_submit">
-    <form class="form-horizontal" action="{{ contest_url("question") }}" method="POST">
+<div class="card question_submit mb-3">
+<div class="card-body">
+    <form action="{{ contest_url("question") }}" method="POST">
         {{ xsrf_form_html|safe }}
         <fieldset>
-            <div class="control-group">
-                <label class="control-label" for="input_subject">{% trans %}Subject{% endtrans %}</label>
-                <div class="controls">
-                    <input type="text" name="question_subject" id="input_subject" class="input-xlarge" maxlength="50" list="task_names_list" autocomplete="off">
-                    <datalist id="task_names_list">
-                        {% if actual_phase >= 0 %}
-                            {% for task in contest.tasks %}
-                        <option value="{{ task.name }}">
-                            {% endfor %}
-                        {% endif %}
-                    </datalist>
-                </div>
+            <div class="mb-3">
+                <label class="form-label" for="input_subject">{% trans %}Subject{% endtrans %}</label>
+                <input type="text" name="question_subject" id="input_subject" class="form-control" maxlength="50" list="task_names_list" autocomplete="off">
+                <datalist id="task_names_list">
+                    {% if actual_phase >= 0 %}
+                        {% for task in contest.tasks %}
+                    <option value="{{ task.name }}">
+                        {% endfor %}
+                    {% endif %}
+                </datalist>
             </div>
-            <div class="control-group">
-                <label class="control-label" for="input_text">{% trans %}Text{% endtrans %}</label>
-                <div class="controls">
-                    <textarea id="input_text" class="input-xlarge" name="question_text" rows="5" maxlength="2000"></textarea>
-                </div>
+            <div class="mb-3">
+                <label class="form-label" for="input_text">{% trans %}Text{% endtrans %}</label>
+                <textarea id="input_text" class="form-control" name="question_text" rows="5" maxlength="2000"></textarea>
             </div>
-            <div class="control-group">
-                <div class="controls">
-                    <button type="submit" class="btn btn-primary">{% trans %}Ask question{% endtrans %}</button>
-                    <button type="reset" class="btn">{% trans %}Reset{% endtrans %}</button>
-                </div>
-            </div>
+            <button type="submit" class="btn btn-primary">{% trans %}Ask question{% endtrans %}</button>
+            <button type="reset" class="btn btn-secondary">{% trans %}Reset{% endtrans %}</button>
         </fieldset>
     </form>
+</div>
 </div>
 
 
 {% if participation.questions|length > 0 %}
 <div class="question_list">
     {% for msg in participation.questions|reverse %}
-    <div class="question">
+    <div class="question alert alert-info text-break mb-0 rounded-bottom-0">
         {% if msg.subject|length > 0 %}
-        <h4 class="subject">{{ msg.subject }}</h4>
+        <h4 class="subject d-inline h5 me-1">{{ msg.subject }}</h4>
         {% else %}
-        <h4 class="subject empty">{% trans %}(no subject){% endtrans %}</h4>
+        <h4 class="subject empty d-inline h5 me-1 fst-italic">{% trans %}(no subject){% endtrans %}</h4>
         {% endif %}
-        <span class="timestamp">{{ msg.question_timestamp|format_datetime_smart }}</span>
+        <span class="timestamp float-end ms-1">{{ msg.question_timestamp|format_datetime_smart }}</span>
         {% if msg.text|length > 0 %}
         <div class="body">{{ msg.text }}</div>
         {% endif %}
     </div>
         {% if msg.reply_timestamp is not none %}
-    <div class="answer">
+    <div class="answer alert alert-info text-break rounded-top-0 border-top-0">
             {% if msg.reply_subject|length > 0 %}
-        <h4 class="subject">{{ msg.reply_subject }}</h4>
+        <h4 class="subject d-inline h5 me-1">{{ msg.reply_subject }}</h4>
             {% else %}
-        <h4 class="subject empty">{% trans %}(no subject){% endtrans %}</h4>
+        <h4 class="subject empty d-inline h5 me-1 fst-italic">{% trans %}(no subject){% endtrans %}</h4>
             {% endif %}
-        <span class="timestamp">{{ msg.reply_timestamp|format_datetime_smart }}</span>
+        <span class="timestamp float-end ms-1">{{ msg.reply_timestamp|format_datetime_smart }}</span>
             {% if msg.reply_text|length > 0 %}
-        <div class="body">{{ msg.reply_text | markdown }}</div>
+        <div class="body overflow-auto">{{ msg.reply_text | markdown }}</div>
             {% endif %}
     </div>
         {% else %}
-    <div class="no_answer">
+    <div class="no_answer alert alert-info text-break rounded-top-0 border-top-0 text-center fst-italic fs-5">
         {% trans %}no answer yet{% endtrans %}
     </div>
         {% endif %}
@@ -110,15 +104,15 @@
 <h2>{% trans %}Messages{% endtrans %}</h2>
 <div class="message_list">
     {% for msg in participation.messages|reverse %}
-    <div class="message">
+    <div class="message alert alert-info text-break">
         {% if msg.subject|length > 0 %}
-        <h4 class="subject">{{ msg.subject }}</h4>
+        <h4 class="subject d-inline h5 me-1">{{ msg.subject }}</h4>
         {% else %}
-        <h4 class="subject empty">{% trans %}(no subject){% endtrans %}</h4>
+        <h4 class="subject empty d-inline h5 me-1 fst-italic">{% trans %}(no subject){% endtrans %}</h4>
         {% endif %}
-        <span class="timestamp">{{ msg.timestamp|format_datetime_smart }}</span>
+        <span class="timestamp float-end ms-1">{{ msg.timestamp|format_datetime_smart }}</span>
         {% if msg.text|length > 0 %}
-        <div class="body">{{ msg.text | markdown }}</div>
+        <div class="body overflow-auto">{{ msg.text | markdown }}</div>
         {% endif %}
     </div>
     {% endfor %}

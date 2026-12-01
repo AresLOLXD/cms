@@ -7,7 +7,7 @@
 {% endif %}
 
 {% if sr is not none and sr.compiled() %}
-<h3>{% trans %}Compilation output{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
+<h3 class="h5 mb-3">{% trans %}Compilation output{% endtrans %}</h3>{# TODO: trim long outputs and add facility to see raw #}
 <table class="table table-bordered" style="table-layout: fixed;">
     <tbody>
         <tr>
@@ -36,11 +36,11 @@
     </tbody>
 </table>
 {% if sr.compilation_stdout is not none %}
-<h4>{% trans %}Standard output{% endtrans %}</h4>
-<pre>{{ sr.compilation_stdout }}</pre>
+<h4 class="h6">{% trans %}Standard output{% endtrans %}</h4>
+<pre class="bg-body-tertiary border rounded p-2 text-break">{{ sr.compilation_stdout }}</pre>
 {% endif %}
 {% if sr.compilation_stderr is not none %}
-<h4>{% trans %}Standard error{% endtrans %}</h4>
-<pre>{{ sr.compilation_stderr }}</pre>
+<h4 class="h6">{% trans %}Standard error{% endtrans %}</h4>
+<pre class="bg-body-tertiary border rounded p-2 text-break">{{ sr.compilation_stderr }}</pre>
 {% endif %}
 {% endif %}

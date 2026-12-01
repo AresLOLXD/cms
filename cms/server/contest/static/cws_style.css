@@ -1,25 +1,18 @@
-/* THEME TOKENS: the colors of this file are custom properties. The light
-   set is on :root; the dark set is declared twice (system preference, and
-   data-theme="dark" set by theme.js), identical. Keep both in step.
-   The dark- tokens exist only in the dark sets: they are the colors of
-   cws_dark.css, whose rules apply only in dark, over bootstrap.css (which
-   keeps its own light colors, so those are not tokens and are not checked).
-   shortcut: native form controls have no token; color-scheme darkens them,
-   so their contrast is not checked. Give them tokens if a browser shows
-   them unreadable. */
+/* THEME TOKENS: the colors of this file are custom properties, declared once
+   for light and once for dark (theme.js always sets data-bs-theme, which is
+   what Bootstrap switches on). --surface and --text repeat Bootstrap's body
+   background and text color, so contrast is checked against the real page.
+   shortcut: Bootstrap's own colors are not tokens and a test checks their
+   contrast only on striped rows and in alert boxes; override one with a token
+   (and a pair in theme_contrast_test.py) if one in use is below WCAG AA. */
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --surface: #ffffff;
-    --text: #333333;
-    --border-soft: #e5e5e5;
-    --hover-bg: #e3e3e3;
+    --text: #212529;
     --muted: #6e6e6e;
     --hint: #666666;
     --ended-link: #767676;
-    --emboss: rgba(255, 255, 255, 0.5);
-    --announce-text: #2a6a8c;
-    --announce-bg: #d9edf7;
-    --announce-border: #bcd8f1;
+    --details-link: #0a58ca;
     --score-text: #000000;
     --score-0: 0, 100%, 50%;
     --score-0-100: 60, 100%, 50%;
@@ -42,94 +35,14 @@
     --subtask-shadow: #d0d0d0;
 }
 
-:root[data-theme="light"] {
-    color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-        color-scheme: dark;
-        --surface: #1b1e22;
-        --text: #dde1e6;
-        --border-soft: #3a3f46;
-        --hover-bg: #2a2f35;
-        --muted: #9aa1a9;
-        --hint: #aab0b7;
-        --ended-link: #8a919a;
-        --emboss: transparent;
-        --announce-text: #8cc8e8;
-        --announce-bg: #1d3342;
-        --announce-border: #2f5470;
-        --score-text: #dde1e6;
-        --score-0: 0, 100%, 30%;
-        --score-0-100: 50, 100%, 25%;
-        --score-100: 125, 100%, 22%;
-        --alpha-public: 0.4;
-        --alpha-public-hover: 0.5;
-        --alpha-total: 0.7;
-        --alpha-total-hover: 0.8;
-        --outcome-undefined-bg: #babdb6;
-        --outcome-undefined-text: #000000;
-        --outcome-correct-bg: #4e9a06;
-        --outcome-correct-text: #000000;
-        --outcome-notcorrect-bg: #cc0000;
-        --outcome-notcorrect-text: #ffffff;
-        --outcome-partial-bg: #edd400;
-        --outcome-partial-text: #000000;
-        --outcome-skipped-bg: #707070;
-        --outcome-skipped-text: #ffffff;
-        --subtask-bg: #3a3f45;
-        --subtask-shadow: #2c3035;
-        --dark-link: #6cb6ff;
-        --dark-link-hover: #9ccfff;
-        --dark-stripe: #20242a;
-        --dark-panel: #23272d;
-        --dark-navbar-bg: #0f1114;
-        --dark-navbar-text: #b4bac1;
-        --dark-field-bg: #14171a;
-        --dark-field-text: #d5d9de;
-        --dark-field-border: #4a5058;
-        --dark-field-off: #24282d;
-        --dark-placeholder: #8d949c;
-        --dark-btn-bg: #30363d;
-        --dark-btn-hover: #3b424a;
-        --dark-btn-text: #ffffff;
-        --dark-primary: #1a5fb4;
-        --dark-primary-hover: #164e94;
-        --dark-info: #0f6d85;
-        --dark-info-hover: #0c566a;
-        --dark-warning: #8f5e00;
-        --dark-warning-hover: #744c00;
-        --dark-danger: #b02f2f;
-        --dark-danger-hover: #8f2626;
-        --dark-success: #2e7d32;
-        --dark-success-hover: #256428;
-        --dark-warn-text: #e8cd85;
-        --dark-warn-bg: #3b3220;
-        --dark-warn-border: #5c4d27;
-        --dark-error-text: #ff9d97;
-        --dark-error-bg: #3f2422;
-        --dark-error-border: #6b3a37;
-        --dark-success-text: #8fd9a8;
-        --dark-success-bg: #1f3326;
-        --dark-success-border: #35573f;
-        --dark-code-text: #ff9fb3;
-    }
-}
-
-:root[data-theme="dark"] {
+:root[data-bs-theme="dark"] {
     color-scheme: dark;
-    --surface: #1b1e22;
-    --text: #dde1e6;
-    --border-soft: #3a3f46;
-    --hover-bg: #2a2f35;
+    --surface: #212529;
+    --text: #dee2e6;
     --muted: #9aa1a9;
     --hint: #aab0b7;
     --ended-link: #8a919a;
-    --emboss: transparent;
-    --announce-text: #8cc8e8;
-    --announce-bg: #1d3342;
-    --announce-border: #2f5470;
+    --details-link: #6ea8fe;
     --score-text: #dde1e6;
     --score-0: 0, 100%, 30%;
     --score-0-100: 50, 100%, 25%;
@@ -150,40 +63,6 @@
     --outcome-skipped-text: #ffffff;
     --subtask-bg: #3a3f45;
     --subtask-shadow: #2c3035;
-    --dark-link: #6cb6ff;
-    --dark-link-hover: #9ccfff;
-    --dark-stripe: #20242a;
-    --dark-panel: #23272d;
-    --dark-navbar-bg: #0f1114;
-    --dark-navbar-text: #b4bac1;
-    --dark-field-bg: #14171a;
-    --dark-field-text: #d5d9de;
-    --dark-field-border: #4a5058;
-    --dark-field-off: #24282d;
-    --dark-placeholder: #8d949c;
-    --dark-btn-bg: #30363d;
-    --dark-btn-hover: #3b424a;
-    --dark-btn-text: #ffffff;
-    --dark-primary: #1a5fb4;
-    --dark-primary-hover: #164e94;
-    --dark-info: #0f6d85;
-    --dark-info-hover: #0c566a;
-    --dark-warning: #8f5e00;
-    --dark-warning-hover: #744c00;
-    --dark-danger: #b02f2f;
-    --dark-danger-hover: #8f2626;
-    --dark-success: #2e7d32;
-    --dark-success-hover: #256428;
-    --dark-warn-text: #e8cd85;
-    --dark-warn-bg: #3b3220;
-    --dark-warn-border: #5c4d27;
-    --dark-error-text: #ff9d97;
-    --dark-error-bg: #3f2422;
-    --dark-error-border: #6b3a37;
-    --dark-success-text: #8fd9a8;
-    --dark-success-bg: #1f3326;
-    --dark-success-border: #35573f;
-    --dark-code-text: #ff9fb3;
 }
 
 
@@ -193,451 +72,128 @@ body {
     overflow-y: scroll;
 }
 
-/* Add some padding to the top of the page to avoid the static navbar from
-   covering the content on the top. Since (due to responsive CSS) the navbar
-   stops being static when the display is small enough, we have to add a
-   media-query rule
- */
+/*** Alerts and notices: Bootstrap's link and code colors are hard to read on
+   their tints, so both take the color of the text (links stay underlined). */
 
-@media (min-width: 980px) {
-    #main {
-        position: relative;
-        padding-top: 20px;
-    }
+.alert a:not(.btn),
+.alert code {
+    color: inherit;
 }
 
-/* Remove the on-hover coloring of rows in tables with table-nohover class */
-.table.table-nohover > tbody > tr:hover > td, .table.table-nohover > tbody > tr:hover > th {
-    background-color: transparent !important;
+/*** "details" links of the submission and user test lists: apart from the
+   status text, and in a color that is readable on striped rows too. */
+
+td.status .details {
+    margin-left: 0.5rem;
+}
+
+td.status a.details {
+    color: var(--details-link);
 }
 
 /** Announcements, questions, answers and messages **/
 
-/* Almost "copy" Bootstrap rules for alert-info */
+/* The timestamp floats beside the subject; the text starts below both. */
 
-div.announcement_list div.announcement,
-div.question_list div.question,
-div.question_list div.answer,
-div.question_list div.no_answer,
-div.message_list div.message {
-    padding: 14px 18px 14px 14px;
-    border-radius: 4px;
-    min-height: 18px;
-    margin-bottom: 18px;
-    text-shadow: 0 1px 0 var(--emboss);
-    color: var(--announce-text);
-    border: 1px solid var(--announce-border);
-    background-color: var(--announce-bg);
-}
-
-div.question_list div.question {
-    margin-bottom: 0;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-}
-
-div.question_list div.answer,
-div.question_list div.no_answer {
-    margin-top: 0;
-    border-top: 0;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-}
-
-
-/* Display the timestamp on the top right corner of the box */
-
-div.announcement_list div.announcement h4.subject,
-div.question_list div.question h4.subject,
-div.question_list div.answer h4.subject,
-div.message_list div.message h4.subject {
-    display: inline;
-    margin-right: 5px;
-}
-
-div.announcement_list div.announcement span.timestamp,
-div.question_list div.question span.timestamp,
-div.question_list div.answer span.timestamp,
-div.message_list div.message span.timestamp {
-    float: right;
-    margin-left: 5px;
-}
-
-/* If the subject is missing, display a note in italic */
-
-div.announcement_list div.announcement h4.subject.empty,
-div.question_list div.question h4.subject.empty,
-div.question_list div.answer h4.subject.empty,
-div.message_list div.message h4.subject.empty {
-    font-style: italic;
-}
-
-/* Add some distance between the announcement header and its content */
-/* Also make sure the line breaks in the body text are preserved */
-
-div.announcement_list div.announcement div.body,
-div.question_list div.question div.body,
-div.question_list div.answer div.body,
-div.message_list div.message div.body {
-    padding-top: 5px;
+.announcement_list .body,
+.question_list .body,
+.message_list .body {
     clear: both;
+}
+
+/* The end of a Markdown text adds no space inside its box. */
+
+.announcement_list .body > :last-child,
+.question_list .body > :last-child,
+.message_list .body > :last-child {
+    margin-bottom: 0;
+}
+
+/* The words of a Markdown table stay whole (text-break would shrink its
+   columns to a letter or two): the table is wider and its box scrolls. */
+
+.announcement_list .body table,
+.question_list .body table,
+.message_list .body table {
+    word-break: normal;
+    overflow-wrap: normal;
 }
 
 /* admin-sent messages have markdown formatting and thus don't need
  * mucking with whitespace, but user questions are plaintext */
-div.question_list div.question div.body {
+.question_list .question .body {
     white-space: pre-line;
 }
 
-/* Give some style to the "no answer" placeholder */
+/*** Task statement: a long list of languages scrolls */
 
-div.question_list div.no_answer {
-    font-size: 1.2em;
-    font-style: italic;
-    margin: 0 0 18px;
-    text-align: center;
-}
-
-/* Add some margins to the headers, except the ones after the page-header */
-
-h2 {
-    margin: 30px 0 15px;
-}
-
-div.page-header + h2 {
-    margin: 0 0 15px;
-}
-
-/* Enhancements to the question form */
-
-div.question_submit form {
-    width: 100%;
-    margin: 0;
-}
-
-div.question_submit div.control-group:last-child {
-    margin: 0;
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 328px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 490px;
-    }
-}
-
-@media (min-width: 1200px) {
-    div.question_submit input,
-    div.question_submit textarea {
-        width: 660px;
-    }
-}
-
-div.question_submit textarea {
-    resize: vertical;
-    min-height: 75px;
-    max-height: 275px;
-}
-
-/** Login **/
-
-div.login_box form {
-    margin-bottom: 0;
-}
-
-div.login_box form fieldset div.control-group:last-child {
-    margin-bottom: 0;
-}
-
-div.login_container {
-    margin-bottom: 20px;
-}
-
-div.login_box {
-    max-width: 450px;
-    margin: 0 auto;
-}
-
-@media (max-width: 979px) {
-    div.navbar.navbar-fixed-top {
-        margin-bottom: 20px;
-    }
-}
-
-@media (min-width: 768px) {
-    div.login_box fieldset div.control-group div.controls input {
-        width: 280px;
-    }
-}
-
-@media (max-width: 979px) and (min-height: 488px) {
-    div.login_container {
-        position: fixed;
-        top: 50%;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        margin: 0;
-        padding: 0 20px;
-    }
-
-    div.login_box {
-        /* The total height of the box is 2*60 (padding) + 60 (h2) +
-           (27+9) (p) + 2*(28+18) (inputs) + 40 (buttons) = 348px; */
-        margin-top: -174px;
-    }
-}
-
-@media (min-width: 980px) and (min-height: 468px) {
-    div.login_container {
-        position: fixed;
-        top: 50%;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        margin: 0;
-        padding: 0 20px;
-    }
-
-    div.login_box {
-        /* The total height of the box is 2*60 (padding) + 60 (h2) +
-           (27+9) (p) + 2*(28+18) (inputs) + 40 (buttons) = 348px; */
-        margin-top: -174px;
-    }
-}
-
-/** Register **/
-
-div.register_box form {
-    margin-bottom: 0;
-}
-
-div.register_box form fieldset div.control-group:last-child {
-    margin-bottom: 0;
-}
-
-div.register_box {
-    max-width: 450px;
-    margin: 20px auto;
-}
-
-/* Some fixes and enhancements of Bootstrap */
-
-@media (max-width: 767px) {
-    .modal {
-        position: fixed;
-        top: 50%;
-        left: 10px;
-        right: 10px;
-        width: auto;
-        margin: -250px 0 0;
-    }
-
-    .modal.fade.in {
-        top: 50%;
-    }
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    .modal.wide {
-        width: 600px;
-        margin-left: -300px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    .modal.wide {
-        width: 780px;
-        margin-left: -390px;
-    }
-}
-
-@media (min-width: 1200px) {
-    .modal.wide {
-        width: 970px;
-        margin-left: -485px;
-    }
-}
-
-/*** Task statement */
-
-.task_description .statement.no_statement {
-    font-size: 1.2em;
-    font-style: italic;
-    text-align: center;
-}
-
-.task_description .statement.one_statement {
-    text-align: center;
-}
-
-@media (max-width: 767px) {
-    .task_description .statement.many_statements .main_statements {
-        margin-bottom: 15px;
-    }
-
-    .task_description .statement.many_statements .all_statements div {
-        max-height: 280px;
-    }
-}
-
-@media (min-width: 768px) {
-    .task_description .statement.many_statements {
-        min-height: 238px;
-        position: relative;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        -moz-box-sizing: border-box;
-        box-sizing: border-box;
-        margin: 0;
-    }
-
-    .task_description .statement.many_statements .all_statements div {
-        height: 100%;
-    }
-}
-
-@media (min-width: 768px) and (max-width: 979px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 290px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 228px;
-    }
-}
-
-@media (min-width: 980px) and (max-width: 1199px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 380px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 300px;
-    }
-}
-
-@media (min-width: 1200px) {
-    .task_description .statement.many_statements .main_statements {
-        width: 470px;
-    }
-
-    .task_description .statement.many_statements .all_statements {
-        width: 370px;
-    }
-}
-
-.task_description .statement.many_statements .main_statements {
-    text-align: center;
-}
-
-.task_description .statement.many_statements .main_statements p {
-    text-align: left;
-}
-
-.task_description .statement.many_statements .main_statements p:last-child {
-    margin-bottom: 5px;
-}
-
-.task_description .statement.many_statements .main_statements a.btn {
-    min-width: 50%;
-    margin: 5px;
-}
-
-.task_description .statement.many_statements .all_statements {
-    padding: 5px;
-}
-
-.task_description .statement.many_statements .all_statements div {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    overflow-y: auto;
-    padding: 0;
-}
-
-.task_description .statement.many_statements .all_statements div ul {
-    margin: 5px 5px 5px 25px;
+.all_statements ul {
+    max-height: 17.5rem;
 }
 
 /*** Compilation commands */
-
-.compilation_command_cell {
-    padding: 5px !important;
-}
-
-.compilation_command {
-    display: block;
-}
 
 .compilation_command + .compilation_command {
     margin-top: 5px;
 }
 
-/*** Unread count */
+/*** "Some details" table: on a phone it is set smaller so that it fits; a
+   command that is still too long for its column breaks. */
 
-#unread_count {
-    float: right;
+@media (max-width: 575.98px) {
+    .task_description .table {
+        font-size: 0.875rem;
+    }
+
+    .task_description .table th,
+    .task_description .table td {
+        padding: 0.25rem;
+    }
+
+    .compilation_command {
+        overflow-wrap: anywhere;
+    }
 }
+
+/*** Unread count */
 
 #unread_count.no_unread {
     display: none;
 }
 
-/*** Token rules */
-
-td.token_rules p:last-child {
-    margin-bottom: 0;
-}
-
-/*** Notifications */
+/*** Notices added by the script: above the fixed navbar (1030) and below a
+   dialog (1050). contest.html places the area below the navbar. */
 
 .notifications {
     position: fixed;
-    top: 60px;
-    width: 0;
+    top: 0;
     right: 0;
-    bottom: 0;
-    overflow: visible;
-    z-index: 1;
+    max-height: 100%;
+    overflow-y: auto;
+    z-index: 1040;
 }
 
 .notifications .notification {
-    width: 160px;
-    float: right;
-    margin-right: 20px;
-    clear: both;
+    width: 18rem;
+    max-width: calc(100vw - 2rem);
+    margin: 0.75rem 1rem 0.25rem auto;
+}
+
+/* An open download menu is over the notices: a notice must not take the click
+   meant for a file. */
+
+.submission_list .dropdown-menu,
+.user_test_list .dropdown-menu {
+    z-index: 1042;
+}
+
+/* The open corner menu hangs from the navbar over the notices. */
+
+#navigation_bar:has(.controls_menu[open]) {
+    z-index: 1045;
 }
 
 /*** Task score */
-
-.task_score_container {
-    display: flex;
-    justify-content: space-evenly;
-    font-weight: bold;
-}
-
-.task_score {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 0;
-}
-
-.task_score .score img {
-    margin-left: 5px;
-}
 
 .task_score.score_0 {
     background-color: hsla(var(--score-0), var(--alpha-public));
@@ -659,40 +215,6 @@ td.token_rules p:last-child {
 .submission_list td.score_100 {
     color: var(--score-text);
 }
-
-/*** Submit a solution */
-
-#submit_solution {
-    margin-bottom: 20px;
-}
-
-#submit_solution form {
-    margin-bottom: 0;
-}
-
-#submit_solution .control-group {
-    margin-bottom: 0;
-}
-
-#submit_solution .control-group:last-of-type {
-    margin-top: 10px;
-}
-
-#submit_solution .control-label {
-    width: 100px;
-    padding-top: 4px;
-    margin-bottom: 4px;
-}
-
-#submit_solution .controls {
-    margin-left: 110px;
-}
-
-#submit_solution input[type="file"] {
-    height: auto;
-    line-height: 18px;
-}
-
 
 /*** Submissions table */
 
@@ -721,36 +243,19 @@ td.token_rules p:last-child {
     width: 10%;
 }
 
-.submission_list tbody tr td.no_submissions {
-    font-style: italic;
-    text-align: center !important;
-}
-
-.submission_list tbody tr td.time,
-.submission_list tbody tr td.datetime {
-    white-space: nowrap;
-}
-
 .submission_list tbody tr td.status .details {
-    float: right;
     cursor: pointer;
 }
 
-.submission_list tbody tr td.files,
-.submission_list tbody tr td.token {
-    padding: 3px;
-}
+/* Bootstrap paints striped (and state) rows with a translucent layer over the
+   cells: without it a score has the same color in every row. "tbody tr td"
+   outweighs its striped row selector. */
 
-.submission_list tbody tr td.files .btn,
-.submission_list tbody tr td.token .btn {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    white-space: nowrap;
-}
-
-.submission_list tbody tr td.token form {
-    display: inline;
+.submission_list tbody tr td.score_0,
+.submission_list tbody tr td.score_0_100,
+.submission_list tbody tr td.score_100 {
+    --bs-table-bg-type: transparent;
+    --bs-table-bg-state: transparent;
 }
 
 .submission_list td.public_score.undefined {
@@ -809,79 +314,51 @@ td.token_rules p:last-child {
     background-color: hsla(var(--score-100), var(--alpha-total-hover));
 }
 
-/*** Submission details */
+/*** Submission details (the html of the score types has no Bootstrap classes) */
 
-#submission_detail .modal-body {
-    position: relative;
-    height: 400px;
-}
+/* Compiler and program output wraps instead of scrolling sideways. */
 
-#submission_detail .modal-body .loading {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 16px;
-    font-style: italic;
-    margin-top: -16px; /* half the height of the image */
-}
-
-#submission_detail .modal-body .loading img {
-    display: block;
-    height: 32px;
-    width: 32px;
-    margin: 0 auto 12px;
-}
-
-#submission_detail .modal-body {
-    overflow-y: scroll;
-}
-
-#submission_detail .modal-body h3 {
-    margin-bottom: 15px;
-}
-
-#submission_detail .modal-body h3:not(:first-of-type) {
-    margin-top: 30px;
-}
-
-#submission_detail .subtask.open {
-    margin-bottom: 20px;
+#submission_detail pre,
+#user_test_detail pre {
+    white-space: pre-wrap;
 }
 
 #submission_detail .subtask-head {
-    font-size: 16px;
-    line-height: 20px;
-    border: none;
-    border-radius: 5px;
-    background-color: var(--subtask-bg);
-    cursor: pointer;
-    height: 20px;
+    display: flex;
+    align-items: center;
     padding: 4px;
     margin-bottom: 10px;
+    border-radius: 5px;
+    background-color: var(--subtask-bg);
     box-shadow: 0 0 2px 2px var(--subtask-shadow) inset;
+    cursor: pointer;
 }
 
-#submission_detail .subtask.open .subtask-head {
-    margin-bottom: 15px;
+/* The arrow: two sides of a square, pointing right, or down when open. */
+
+#submission_detail .subtask-head::before {
+    content: "";
+    width: 0.5em;
+    height: 0.5em;
+    margin: 0 0.75em 0 0.25em;
+    border-style: solid;
+    border-color: currentColor;
+    border-width: 0.15em 0.15em 0 0;
+    transform: rotate(45deg);
 }
 
-#submission_detail .subtask .subtask-head i {
-    margin: 2px;
+#submission_detail .subtask.open .subtask-head::before {
+    transform: rotate(135deg);
 }
 
 #submission_detail .subtask .subtask-head .score {
-    float: right;
-    font-weight: bold;
-    display: inline-block;
+    margin-left: auto;
+    min-width: 20%;
+    padding: 0 8px;
     border-radius: 5px;
-    width: 20%;
+    font-weight: bold;
     text-align: center;
-    height: 24px;
-    margin-top: -2px;
-    margin-right: -2px;
-    line-height: 24px;
+    white-space: nowrap;
 }
 
 #submission_detail .subtask.undefined .subtask-head .score {
@@ -915,37 +392,10 @@ td.token_rules p:last-child {
     margin-bottom: 8px;
 }
 
-#submission_detail table.testcase-list {
-    table-layout: fixed;
-    width: 100%;
-}
-
-#submission_detail table.testcase-list thead th.idx {
-    width: 5%;
-}
-
-#submission_detail table.testcase-list thead th.outcome {
-    width: 15%;
-}
-
-#submission_detail table.testcase-list thead th.execution-time,
-#submission_detail table.testcase-list thead th.memory-used {
-    width: 100px;
-}
-
-#submission_detail table.testcase-list tbody tr:not(.undefined) td.outcome {
-    padding: 5px;
-}
-
 #submission_detail table.testcase-list tbody tr:not(.undefined) td.outcome .outcome {
-    display: inline-block;
-    width: 100%;
-    height: 24px;
-    line-height: 24px;
+    display: block;
+    padding: 0 5px;
     border-radius: 5px;
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    padding-left: 5px;
 }
 
 #submission_detail table.testcase-list tbody tr.correct td.outcome .outcome {
@@ -969,175 +419,7 @@ td.token_rules p:last-child {
 }
 
 
-/*** per-user time box */
-
-.per_user_time p:last-child {
-    margin-bottom: 0;
-}
-
-/*** Countdown */
-
-#countdown_box {
-    text-align: center;
-    color: var(--text);
-    margin: 0 0 8px;
-}
-
-#countdown_box.hidden {
-    display: none;
-}
-
-#countdown_label {
-    color: var(--muted);
-}
-
-/*** Server time */
-
-#server_time_box {
-    text-align: center;
-    color: var(--text);
-    margin: 0 0 8px;
-}
-
-#server_time_label {
-    color: var(--muted);
-}
-
-/*** License notice */
-
-.license_notice {
-    display: block;
-    text-align: center;
-    padding: 0 6%;
-    font-size: 11px;
-}
-
-/*** Attachments */
-
-#attachments ul {
-    margin-left: 0;
-    list-style-type: none;
-    -webkit-column-count: 3;
-    -webkit-column-gap: 8px;
-    -moz-column-count: 3;
-    -moz-column-gap: 8px;
-    column-count: 3;
-    column-gap: 8px;
-}
-
-#attachments ul li {
-    -webkit-column-break-inside: avoid;
-    -webkit-break-inside: avoid;
-    -moz-break-inside: avoid;
-    break-inside: avoid;
-}
-
-/* this is a really ugly hack to simulate the no-break behavior on firefox */
-@-moz-document url-prefix() {
-    #attachments ul li {
-        display: table;
-        table-layout: fixed;
-        width: 100%;
-    }
-}
-
-#attachments ul li a {
-    display: block;
-    height: 36px;
-    margin-bottom: 8px;
-    padding: 6px;
-    text-align: left;
-}
-
-#attachments ul li a:hover {
-    background-color: var(--hover-bg);
-}
-
-#attachments ul li img {
-    float: left;
-    margin: 2px 8px 2px 2px;
-}
-
-#attachments ul li .first_line {
-    display: block;
-    height: 18px;
-    overflow: hidden;
-}
-
-#attachments ul li .name {
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: bold;
-}
-
-#attachments ul li .size {
-    float: right;
-    font-style: italic;
-    /* the size floats on right of the first line if there's enough space.
-       otherwise (if the name is very long) it gets shifted down,
-       "disappearing" because the first line has overflow: hidden */
-}
-
-#attachments ul li .type {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-
 /** Test interface */
-
-.test_interface .nav-tabs li {
-    display: block;
-    width: 33%;
-}
-
-.test_interface .nav-tabs li a {
-    display: block;
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    text-align: center;
-}
-
-.test_interface .tab-content {
-    overflow: visible;
-}
-
-.submit_test {
-    margin-bottom: 20px;
-}
-
-.submit_test form {
-    margin-bottom: 0;
-}
-
-.submit_test .control-group {
-    margin-bottom: 0;
-}
-
-.submit_test .control-group:last-of-type {
-    margin-top: 10px;
-}
-
-.submit_test .control-label {
-    width: 100px;
-    padding-top: 4px;
-    margin-bottom: 4px;
-}
-
-.submit_test .controls {
-    margin-left: 110px;
-}
-
-.submit_test input[type="file"] {
-    height: auto;
-    line-height: 18px;
-}
 
 .user_test_list colgroup col.time,
 .user_test_list colgroup col.datetime {
@@ -1168,16 +450,6 @@ td.token_rules p:last-child {
     width: 10%;
 }
 
-.user_test_list tbody tr td.no_user_tests {
-    font-style: italic;
-    text-align: center !important;
-}
-
-.user_test_list tbody tr td.time,
-.user_test_list tbody tr td.datetime {
-    white-space: nowrap;
-}
-
 .user_test_list tbody tr td.status .details {
     float: right;
     cursor: pointer;
@@ -1189,75 +461,7 @@ td.token_rules p:last-child {
     white-space: nowrap;
 }
 
-.user_test_list tbody tr td.input,
-.user_test_list tbody tr td.output,
-.user_test_list tbody tr td.files {
-    padding: 3px;
-}
-
-.user_test_list tbody tr td.input .btn,
-.user_test_list tbody tr td.output .btn,
-.user_test_list tbody tr td.files .btn {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-    width: 100%;
-    white-space: nowrap;
-}
-
-#user_test_detail .modal-body {
-    position: relative;
-    height: 400px;
-}
-
-#user_test_detail .modal-body .loading {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 16px;
-    font-style: italic;
-    margin-top: -16px; /* half the height of the image */
-}
-
-#user_test_detail .modal-body .loading img {
-    display: block;
-    height: 32px;
-    width: 32px;
-    margin: 0 auto 12px;
-}
-
 /* Contest selection page */
-
-.contest-list {
-    width: 60%;
-    margin: auto;
-    margin-top: 50px;
-}
-
-.contest-list ul {
-    padding: 0;
-}
-
-.contest-list li:first-child > a {
-    -webkit-border-radius: 6px 6px 0 0;
-    -moz-border-radius: 6px 6px 0 0;
-    border-radius: 6px 6px 0 0;
-}
-
-.contest-list li:last-child > a {
-    -webkit-border-radius: 0 0 6px 6px;
-    -moz-border-radius: 0 0 6px 6px;
-    border-radius: 0 0 6px 6px;
-}
-
-.contest-list li > a {
-    display: block;
-    margin: 0 0 -1px;
-    padding: 8px 14px;
-    background-color: var(--surface);
-    border: 1px solid var(--border-soft);
-}
 
 .contest-list li > a.ended {
     color: var(--ended-link);
@@ -1270,10 +474,6 @@ td.token_rules p:last-child {
 
 .controls_menu {
     position: relative;
-}
-
-.navbar .controls_menu {
-    margin: 4px 0 0 10px;  /* centered in the 40px bar, apart from the text */
 }
 
 body > .controls_menu {
@@ -1289,7 +489,6 @@ body > .controls_menu {
     justify-content: center;
     width: 32px;
     height: 32px;
-    box-sizing: border-box;
     border: 1px solid var(--muted);
     border-radius: 50%;
     background-color: var(--surface);
@@ -1312,35 +511,11 @@ body > .controls_menu {
     top: calc(100% + 6px);
     right: 0;
     z-index: 1000;
-    box-sizing: border-box;
-    width: 220px;
+    width: 250px;
     padding: 10px;
     border: 1px solid var(--muted);
     border-radius: 6px;
     background-color: var(--surface);
     color: var(--text);
-    line-height: 20px;
     text-align: left;
-}
-
-.controls_panel select {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-}
-
-/* .controls_panel .btn is as specific as Bootstrap's ".navbar .btn" (which
-   gives the buttons of the navbar their own margins) and comes after it. */
-.controls_panel select,
-.controls_panel .btn {
-    margin: 0 0 8px;
-}
-
-.controls_panel > :last-child,
-.controls_panel form .btn {
-    margin-bottom: 0;
-}
-
-.controls_panel form {
-    margin: 0;
 }

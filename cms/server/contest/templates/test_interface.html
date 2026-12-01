@@ -23,14 +23,16 @@ $(document).on("click", ".user_test_list tbody tr td.status .details", function 
     var task_id = $this.parent().parent().parent().parent().attr("data-task");
     var user_test_id = $this.parent().parent().attr("data-user-test");
     var modal = $("#user_test_detail");
-    var modal_body = modal.children(".modal-body");
-    modal_body.html('<div class="loading"><img src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
-    modal_body.load(utils.contest_url("tasks", task_id, "tests", user_test_id, "details"), function(response, status, xhr) {
+    // A new element for each opening: .load() fills its target before any check
+    // can run, so a late answer must find an element that has left the page.
+    var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
+    content.html('<div class="loading text-center fst-italic py-5"><img class="d-block mx-auto mb-2" width="32" height="32" src="{{ static_url("static", "loading.gif") }}"/>{% trans %}loading...{% endtrans %}</div>');
+    content.load(utils.contest_url("tasks", task_id, "tests", user_test_id, "details"), function(response, status, xhr) {
         if(status != "success") {
             $(this).html("{% trans %}Error loading details, please refresh the page.{% endtrans %}");
         }
     });
-    modal.modal("show");
+    bootstrap.Modal.getOrCreateInstance(modal[0]).show();
 });
 
 update_user_test_row = function (task_id, user_test_id, data) {
@@ -42,6 +44,7 @@ update_user_test_row = function (task_id, user_test_id, data) {
             var btn = row.children("td.output").children("a.btn");
             btn.text('{% trans %}Download{% endtrans %}');
             btn.removeClass("disabled");
+            btn.removeAttr("aria-disabled");
             btn.attr("href", utils.contest_url("tasks", task_id, "tests", user_test_id, "output"));
         } else {
             row.children("td.output").children("a.btn").text("{% trans %}N/A{% endtrans %}");
@@ -80,97 +83,85 @@ $(document).ready(function () {
 {% block core %}
 
 
-<div class="span9 test_interface">
+<div class="col-lg-9 test_interface">
 
-<div class="page-header">
+<div class="border-bottom pb-2 mb-3">
     <h1>{% trans %}Testing{% endtrans %}</h1>
 </div>
 
-
-<ul class="nav nav-tabs">
+{% set testable = namespace(tasks=[]) %}
 {% for task in contest.tasks %}
-    {% set task_type = get_task_type(dataset=task.active_dataset) %}
-    {% if task_type.testable %}
-    <li{% if task == default_task %} class="active"{% endif %}><a href="#test_{{ task.name }}" data-toggle="tab">{{ task.name }}</a></li>
+    {% if get_task_type(dataset=task.active_dataset).testable %}
+        {% set testable.tasks = testable.tasks + [task] %}
     {% endif %}
+{% endfor %}
+{# The default task may not be testable; one tab must still be the current one. #}
+{% set current_task = default_task if default_task in testable.tasks else testable.tasks|first %}
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+{% for task in testable.tasks %}
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link text-break{% if task == current_task %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#test_{{ task.name }}" role="tab" aria-controls="test_{{ task.name }}" aria-selected="{{ "true" if task == current_task else "false" }}">{{ task.name }}</button>
+    </li>
 {% endfor %}
 </ul>
 
 <div class="tab-content">
-{% for task in contest.tasks %}
+{% for task in testable.tasks %}
     {% set task_type = get_task_type(dataset=task.active_dataset) %}
-    {% if task_type.testable %}
-<div class="tab-pane{% if task == default_task %} active{% endif %}" id="test_{{ task.name }}">
+<div class="tab-pane{% if task == current_task %} active show{% endif %}" id="test_{{ task.name }}" role="tabpanel">
 
-<h2 style="margin-bottom: 10px">{% trans %}Submit a test{% endtrans %}</h2>
+<h2 class="mb-2">{% trans %}Submit a test{% endtrans %}</h2>
 
 {% if user_tests_left[task.id] is not none %}
-    <div class="span5">
-        <p>
-        {% trans user_tests_left=user_tests_left[task.id] %}You can submit {{ user_tests_left }} more test(s).{% endtrans %}
-        </p>
-    </div>
+    <p>
+    {% trans user_tests_left=user_tests_left[task.id] %}You can submit {{ user_tests_left }} more test(s).{% endtrans %}
+    </p>
 {% endif %}
 
-<div class="submit_test row">
-    <div class="span5">
-        <form class="form-horizontal" enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "test") }}" method="POST">
+<div class="row g-3">
+    <div class="col-md-6">
+        <form enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "test") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <fieldset>
 {% for filename in task.submission_format + task_type.get_user_managers() %}
-                <div class="control-group">
-                    <label class="control-label" for="input{{ loop.index0 }}">{{ filename|replace(".%l", "") }}</label>
-                    <div class="controls">
-                        <input type="file" class="input-xlarge"
-                               id="input{{ loop.index0 }}" name="{{ filename }}"
-                               onchange="CMS.CWSUtils.filter_languages(
-                                   $(this).parents('form').find('select[name=language] option'),
-                                   $(this).parents('form').find('input[type=file]').not('#input_file'),
-                                   TASK_LANGUAGES['{{ task.name }}'])"/>
-                    </div>
+                <div class="mb-2">
+                    <label class="form-label text-break" for="input{{ loop.index0 }}">{{ filename|replace(".%l", "") }}</label>
+                    <input type="file" class="form-control"
+                           id="input{{ loop.index0 }}" name="{{ filename }}"
+                           onchange="CMS.CWSUtils.filter_languages(
+                               $(this).parents('form').find('select[name=language] option'),
+                               $(this).parents('form').find('input[type=file]').not('#input_file'),
+                               TASK_LANGUAGES['{{ task.name }}'])"/>
                 </div>
 {% endfor %}
-                <div class="control-group">
-                    <label class="control-label" for="input_file">{% trans %}input{% endtrans %}</label>
-                    <div class="controls">
-                        <input type="file" class="input-xlarge" id="input_file" name="input"/>
-                    </div>
+                <div class="mb-2">
+                    <label class="form-label" for="input_file">{% trans %}input{% endtrans %}</label>
+                    <input type="file" class="form-control" id="input_file" name="input"/>
                 </div>
-                <div class="control-group">
-                    <div class="controls">
-                        <select name="language">
+                <div class="mb-2">
+                    <select class="form-select" name="language">
 {% for lang in task.get_allowed_languages() or [] %}
-                            <option value="{{ lang }}">{{ lang }}</option>
+                        <option value="{{ lang }}">{{ lang }}</option>
 {% endfor %}
-                        </select>
-                    </div>
+                    </select>
                 </div>
-                <div class="control-group">
-                    <div class="controls">
-                        <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
-                        <button type="reset" class="btn">{% trans %}Reset{% endtrans %}</button>
-                    </div>
-                </div>
+                <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
+                <button type="reset" class="btn btn-secondary">{% trans %}Reset{% endtrans %}</button>
             </fieldset>
         </form>
     </div>
 {% if not (task.submission_format + task_type.get_user_managers())|any("endswith", ".%l") %}
-    <div class="span4">
-        <form class="form-horizontal" enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "test") }}" method="POST">
+    <div class="col-md-6">
+        <form enctype="multipart/form-data" action="{{ contest_url("tasks", task.name, "test") }}" method="POST">
             {{ xsrf_form_html|safe }}
             <fieldset>
-                <div class="control-group">
-                    <label class="control-label" for="input_zip">{% trans %}submission.zip{% endtrans %}</label>
-                    <div class="controls">
-                        <input type="file" class="input-xlarge" id="input_zip" name="submission"/>
-                    </div>
+                <div class="mb-2">
+                    <label class="form-label" for="input_zip">{% trans %}submission.zip{% endtrans %}</label>
+                    <input type="file" class="form-control" id="input_zip" name="submission"/>
                 </div>
-                <div class="control-group">
-                    <div class="controls">
-                        <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
-                        <button type="reset" class="btn">{% trans %}Reset{% endtrans %}</button>
-                    </div>
-                </div>
+                <button type="submit" class="btn btn-success">{% trans %}Submit{% endtrans %}</button>
+                <button type="reset" class="btn btn-secondary">{% trans %}Reset{% endtrans %}</button>
             </fieldset>
         </form>
     </div>
@@ -178,11 +169,12 @@ $(document).ready(function () {
 </div>
 
 
-<h2 style="margin: 40px 0 10px">{% trans %}Previous tests{% endtrans %}</h2>
+<h2 class="mt-5 mb-2">{% trans %}Previous tests{% endtrans %}</h2>
 
 {% set show_date = not user_tests[task.id]|map(attribute="timestamp")|all("today") %}
 
 
+<div class="table-responsive">
 <table class="user_test_list table table-bordered table-striped" data-task="{{ task.name }}">
     <colgroup>
 {% if show_date %}
@@ -220,29 +212,31 @@ $(document).ready(function () {
         {% include "user_test_row.html" %}
     {% else %}
         <tr>
-            <td colspan="7" class="no_user_tests">{% trans %}no tests yet{% endtrans %}</td>
+            <td colspan="7" class="no_user_tests fst-italic text-center">{% trans %}no tests yet{% endtrans %}</td>
         </tr>
     {% endfor %}
     </tbody>
 </table>
-
-
-
+</div>
 
 </div>
-    {% endif %}
 {% endfor %}
 </div>
 
-<div class="modal fade hide" id="user_test_detail">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">&#xD7;</button>
-        <h3>{% trans %}Test details{% endtrans %}</h3>
-    </div>
-    <div class="modal-body">
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn" data-dismiss="modal">{% trans %}Close{% endtrans %}</a>
+{# tabindex: the dialog takes the focus, so the Escape key reaches it #}
+<div class="modal fade" id="user_test_detail" tabindex="-1" aria-labelledby="user_test_detail_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title fs-5" id="user_test_detail_title">{% trans %}Test details{% endtrans %}</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans %}Close{% endtrans %}"></button>
+            </div>
+            <div class="modal-body">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans %}Close{% endtrans %}</button>
+            </div>
+        </div>
     </div>
 </div>
 

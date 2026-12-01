@@ -33,6 +33,8 @@ RWS_CSS = importlib.resources.files("cmsranking").joinpath(
 
 DARK_MEDIA = ':root:not([data-theme="light"])'
 DARK_ATTRIBUTE = ':root[data-theme="dark"]'
+# CWS has one dark block: theme.js always sets data-bs-theme (Bootstrap 5).
+CWS_DARK = ':root[data-bs-theme="dark"]'
 
 # A color written as a literal: hex, a color name, or a color function.
 LITERAL_COLOR = re.compile(

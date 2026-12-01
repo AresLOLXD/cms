@@ -3,9 +3,9 @@
 {% set page = "documentation" %}
 
 {% block core %}
-<div class="span9">
+<div class="col-lg-9">
 
-<div class="page-header">
+<div class="border-bottom pb-2 mb-3">
     <h1>{% trans %}Documentation{% endtrans %}</h1>
 </div>
 
@@ -25,6 +25,7 @@
 
 <h2>{% trans %}Submission details for compilation{% endtrans %}</h2>
 
+<div class="table-responsive">
 <table class="table table-bordered">
   <thead>
     <tr>
@@ -41,9 +42,11 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 <h2>{% trans %}Submission details for evaluation{% endtrans %}</h2>
 
+<div class="table-responsive">
 <table class="table table-bordered">
   <thead>
     <tr>
@@ -60,6 +63,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 </div>
 {% endblock core %}

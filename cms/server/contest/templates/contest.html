@@ -38,9 +38,19 @@ $(document).ready(function () {
     utils.update_unread_count(0{% if page == "communication" %}, 0{% endif %});
     utils.update_notifications(true);
     utils.notifications_timer = setInterval(function() { utils.update_notifications(); }, 30000);
-    $('#main').css('top', $('#navigation_bar').outerHeight());
 });
     {% endif %}
+$(document).ready(function () {
+    // The fixed navbar is as tall as its text needs, which changes with the width.
+    // shortcut: without scripts the navbar covers the top of the content (it also
+    // did with Bootstrap 2); make the navbar sticky-top if that must work.
+    $(window).on('resize', function () {
+        $('#main').css('top', $('#navigation_bar').outerHeight());
+        // The notices start below the navbar too, and scroll in what is left.
+        var navbarHeight = $('#navigation_bar').outerHeight();
+        $('#notifications').css({top: navbarHeight, maxHeight: 'calc(100% - ' + navbarHeight + 'px)'});
+    }).trigger('resize');
+});
 
 {% block additional_js %}{% endblock additional_js %}
     </script>
@@ -49,75 +59,71 @@ $(document).ready(function () {
 {% block corner_menu %}{% endblock corner_menu %}
 
 {% block body %}
-        <div id="navigation_bar" class="navbar navbar-fixed-top">
-            <div class="navbar-inner">
-                <div class="container">
-                    <a class="brand" href="{{ contest_url() }}">{{ contest.description }}</a>
-                    <div class="navbar-text pull-right">
-                        {% with in_navbar = true %}{% include "macro/controls_menu.html" %}{% endwith %}
-                    </div>
+        <div id="navigation_bar" class="navbar fixed-top bg-body-tertiary border-bottom">
+            <div class="container">
+                <a class="navbar-brand mw-100 text-wrap text-break" href="{{ contest_url() }}">{{ contest.description }}</a>
+                {# ms-auto keeps the menu at the right edge when this wraps: its panel opens to the left #}
+                <div class="d-flex align-items-center gap-3 ms-auto">
 {% if participation is defined %}
-                    <p class="navbar-text pull-right">
+                    <span class="navbar-text text-end">
                         {% trans first_name=user.first_name,
                                  last_name=user.last_name,
                                  username=user.username %}
                             Logged in as <strong>{{ first_name }} {{ last_name }}</strong> <em>({{ username }})</em>
                         {% endtrans %}
-                    </p>
+                    </span>
 {% endif %}
+                    {% with in_navbar = true %}{% include "macro/controls_menu.html" %}{% endwith %}
                 </div>
             </div>
         </div>
 {% if participation is undefined %}
+        <div id="main" class="container position-relative py-4">
+            <div class="row justify-content-center">
+                <div class="col-sm-10 col-md-7 col-lg-5">
     {% if handler.get_argument("login_error", "") != "" %}
-        <div id="notifications" class="notifications">
-            <div class="alert alert-block alert-error notification">
-                <a class="close" data-dismiss="alert" href="#">&#xD7;</a>
-                <h4 class="alert-heading">{% trans %}Failed to log in.{% endtrans %}</h4>
-            </div>
-        </div>
+                    <div class="alert alert-danger alert-dismissible" role="alert">
+                        {% trans %}Failed to log in.{% endtrans %}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans %}Close{% endtrans %}"></button>
+                    </div>
     {% endif %}
-        <div class="login_container">
-            <div class="login_box hero-unit">
-                <h1>{% trans %}Welcome{% endtrans %}</h1>
-                <p>{% trans %}Please log in{% endtrans %}</p>
-                <form class="form-horizontal" action="{{ contest_url("login") }}" method="POST">
-                    {{ xsrf_form_html|safe }}
-                    {% set next_page = handler.get_argument("next", none) %}
-                    {% if next_page is not none %}
-                    <input type="hidden" name="next" value="{{ next_page }}">
-                    {% endif %}
-                    <fieldset>
-                        <div class="control-group">
-                            <label class="control-label" for="username">{% trans %}Username{% endtrans %}</label>
-                            <div class="controls">
-                                <input type="text" class="input-xlarge" name="username" id="username" autofocus>
-                            </div>
+                    <div class="card">
+                        <div class="card-body p-4">
+                            <h1 class="card-title">{% trans %}Welcome{% endtrans %}</h1>
+                            <p class="lead">{% trans %}Please log in{% endtrans %}</p>
+                            <form action="{{ contest_url("login") }}" method="POST">
+                                {{ xsrf_form_html|safe }}
+                                {% set next_page = handler.get_argument("next", none) %}
+                                {% if next_page is not none %}
+                                <input type="hidden" name="next" value="{{ next_page }}">
+                                {% endif %}
+                                <div class="mb-3">
+                                    <label class="form-label" for="username">{% trans %}Username{% endtrans %}</label>
+                                    <input type="text" class="form-control" name="username" id="username" autofocus>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="password">{% trans %}Password{% endtrans %}</label>
+                                    <input type="password" class="form-control" name="password" id="password">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-lg">{% trans %}Login{% endtrans %}</button>
+                                <button type="reset" class="btn btn-secondary btn-lg">{% trans %}Reset{% endtrans %}</button>
+                            </form>
+                            {% if contest.allow_registration %}
+                            <p class="mt-3 mb-0">
+                                {% trans %}Don't have an account?{% endtrans %} <a href="{{ contest_url('register') }}">{% trans %}Register{% endtrans %}</a>
+                            </p>
+                            {% endif %}
                         </div>
-                        <div class="control-group">
-                            <label class="control-label" for="password">{% trans %}Password{% endtrans %}</label>
-                            <div class="controls">
-                                <input type="password" class="input-xlarge" name="password" id="password">
-                            </div>
-                        </div>
-                        <div class="control-group">
-                            <div class="controls">
-                                <button type="submit" class="btn btn-primary btn-large">{% trans %}Login{% endtrans %}</button>
-                                <button type="reset" class="btn btn-large">{% trans %}Reset{% endtrans %}</button>
-                            </div>
-                        </div>
-                    </fieldset>
-                </form>
-                {% if contest.allow_registration %}
-                <p style="margin: 9px 0 0;">
-                    {% trans %}Don't have an account?{% endtrans %} <a href="{{ contest_url('register') }}">{% trans %}Register{% endtrans %}</a>
-                </p>
-                {% endif %}
+                    </div>
+                </div>
             </div>
         </div>
 {% else %}
         <div id="notifications" class="notifications"></div>
         <!-- Some hidden divs to provide translations of strings used by JS -->
+        <div style="display: none" id="translation_close">
+            {% trans %}Close{% endtrans %}
+        </div>
         <div style="display: none" id="translation_new_message">
             {% trans %}New message{% endtrans %}
         </div>
@@ -146,55 +152,61 @@ $(document).ready(function () {
             {% trans %}Time left:{% endtrans %}
         </div>
         <!-- End -->
-        <div id="main" class="container">
+        {% macro nav_link(is_current) -%}
+            class="nav-link{% if is_current %} active" aria-current="page{% endif %}"
+        {%- endmacro %}
+        <div id="main" class="container position-relative pt-4">
             <div class="row">
-                <div class="span3">
-                    <h3 id="server_time_box">
-                        <span id="server_time_label">{% trans %}Server time:{% endtrans %}</span>
+                <div class="col-lg-3">
+                    <h3 id="server_time_box" class="h5 text-center">
+                        <span id="server_time_label" class="text-body-secondary">{% trans %}Server time:{% endtrans %}</span>
                         <span id="server_time"></span>
                     </h3>
-                    <h3 id="countdown_box">
-                        <span id="countdown_label"></span>
+                    <h3 id="countdown_box" class="h5 text-center">
+                        <span id="countdown_label" class="text-body-secondary"></span>
                         <span id="countdown"></span>
                     </h3>
-                    <div class="well" style="padding: 8px 0;">
-                        <ul class="nav nav-list">
-
-                            <li{% if page == "overview" %} class="active"{% endif %}>
-                                <a href="{{ contest_url() }}">{% trans %}Overview{% endtrans %}</a>
-                            </li>
-                            <li{% if page == "communication" %} class="active"{% endif %}>
-                                <a href="{{ contest_url("communication") }}">{% trans %}Communication{% endtrans %}
-                                    <span id="unread_count" class="label label-warning no_unread"></span>
-                                </a>
-                            </li>
+                    <div class="card mb-3">
+                        <div class="card-body p-2">
+                            <ul class="nav nav-pills flex-column">
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "overview") }} href="{{ contest_url() }}">{% trans %}Overview{% endtrans %}</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "communication") }} href="{{ contest_url("communication") }}">{% trans %}Communication{% endtrans %}
+                                        <span id="unread_count" class="badge text-bg-warning float-end no_unread"></span>
+                                    </a>
+                                </li>
     {% if actual_phase >= 0 or participation.unrestricted %}
         {% for t_iter in contest.tasks %}
-                            <li class="nav-header">
-                                {{ t_iter.name }}
-                            </li>
-                            <li{% if page == "task_description" and task == t_iter %} class="active"{% endif %}>
-                                <a href="{{ contest_url("tasks", t_iter.name, "description") }}">{% trans %}Statement{% endtrans %}</a>
-                            </li>
-                            <li{% if page == "task_submissions" and task == t_iter %} class="active"{% endif %}>
-                                <a href="{{ contest_url("tasks", t_iter.name, "submissions") }}">{% trans %}Submissions{% endtrans %}</a>
-                            </li>
+                                <li>
+                                    <h6 class="px-3 mt-3 mb-1 text-body-secondary text-break">
+                                        {{ t_iter.name }}
+                                    </h6>
+                                </li>
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "task_description" and task == t_iter) }} href="{{ contest_url("tasks", t_iter.name, "description") }}">{% trans %}Statement{% endtrans %}</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "task_submissions" and task == t_iter) }} href="{{ contest_url("tasks", t_iter.name, "submissions") }}">{% trans %}Submissions{% endtrans %}</a>
+                                </li>
         {% endfor %}
     {% endif %}
-                            <li class="divider"></li>
-                            <li{% if page == "documentation" %} class="active"{% endif %}>
-                                <a href="{{ contest_url("documentation") }}">{% trans %}Documentation{% endtrans %}</a>
-                            </li>
+                                <li><hr class="my-2"></li>
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "documentation") }} href="{{ contest_url("documentation") }}">{% trans %}Documentation{% endtrans %}</a>
+                                </li>
     {% if actual_phase == 0 or participation.unrestricted %}{# FIXME maybe >= 0? #}
         {% if testing_enabled %}
-                            <li{% if page == "test_interface" %} class="active"{% endif %}>
-                                <a href="{{ contest_url("testing") }}">{% trans %}Testing{% endtrans %}</a>
-                            </li>
+                                <li class="nav-item">
+                                    <a {{ nav_link(page == "test_interface") }} href="{{ contest_url("testing") }}">{% trans %}Testing{% endtrans %}</a>
+                                </li>
         {% endif %}
     {% endif %}
-                        </ul>
+                            </ul>
+                        </div>
                     </div>
-                    <span class="license_notice">
+                    <span class="license_notice d-block px-3 mb-3 small text-center">
                     <a href="https://github.com/cms-dev/cms" rel="author noreferrer" target="_blank">{% trans %}Contest Management System{% endtrans %}</a>
                     {% trans %}is released under the{% endtrans %}
                     <a href="https://www.gnu.org/licenses/agpl" rel="license noreferrer" target="_blank">{% trans %}GNU Affero General Public License{% endtrans %}</a>.
