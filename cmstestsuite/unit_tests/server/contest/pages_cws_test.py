@@ -236,8 +236,8 @@ class TestRegistrationPage(unittest.TestCase):
             teams=[SimpleNamespace(code="a", name="Team A")],
             handler=handler_with(next="/c/tasks"))
 
-        form = re.search(r'(?s)<form id="signup" action="/c/register">'
-                         r'(.*?)</form>', html).group(1)
+        form = re.search(r'(?s)<form id="signup" action="/c/register" '
+                         r'method="POST">(.*?)</form>', html).group(1)
         self.assertIn(XSRF, form)
         self.assertIn('<input type="hidden" name="next" value="/c/tasks">',
                       form)
@@ -262,10 +262,27 @@ class TestRegistrationPage(unittest.TestCase):
                         "password-confirm-input"):
             self.assertIn('class="register_field mb-3"',
                           element(form, wrapper))
-        self.assertIn('<button type="submit" class="btn btn-primary btn-lg">',
-                      form)
         # without teams there is nothing to represent
         self.assertNotIn('id="team"', register_page())
+
+    def test_the_browser_cannot_send_the_form_by_itself(self):
+        # Protects the passwords and personal fields without the script: a
+        # form sent by the browser would use GET (all of them in the URL and
+        # the access logs) or, with POST, skip the check of the confirmation.
+        # A disabled default button blocks the click and the Enter key, and
+        # autocomplete="off" keeps Firefox from restoring it as enabled.
+        html = register_page()
+
+        tag = element(html, "signup")
+        self.assertIn(' method="POST"', tag)
+        form = re.search(r'(?s)%s(.*?)</form>' % re.escape(tag),
+                         html).group(1)
+        # the only thing in the form that can send it
+        self.assertEqual(
+            re.findall(r'<button\b[^<>]*>|<input\b[^<>]*type="(?:submit|image)"'
+                       r'[^<>]*>', form),
+            ['<button type="submit" class="btn btn-primary btn-lg" disabled '
+             'autocomplete="off">'])
 
     def test_each_field_that_can_be_refused_has_a_place_for_the_message(self):
         # Scenario: A field the server refuses
@@ -324,6 +341,15 @@ class TestRegistrationScript(unittest.TestCase):
             self.assertNotRegex(text, r"#(username|password)(-input)?\.")
             self.assertNotRegex(
                 text, r"#(%s)\.val\(" % "|".join(PROFILE_FIELDS))
+
+    def test_the_script_enables_the_button_after_taking_the_submit(self):
+        # Protects the same: if the script dies before it has taken the
+        # submit over, the button stays disabled.
+        ready = run_page_script(register_page(), [READY])[0]
+
+        enable = "#signup button[type=submit].prop(disabled,false)"
+        self.assertIn(enable, ready)
+        self.assertLess(ready.index("#signup.submit()"), ready.index(enable))
 
     def test_a_refused_field_is_marked(self):
         # Scenario: A field the server refuses
