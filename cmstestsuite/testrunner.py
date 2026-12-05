@@ -132,14 +132,14 @@ class TestRunner:
     # Tell pytest not to collect this class as test
     __test__ = False
 
-    def __init__(self, test_list, contest_id=None, workers=1, cpu_limits=None):
+    def __init__(self, test_list, contest_id=None, workers=1):
         self.start_time = datetime.datetime.now()
         self.last_end_time = self.start_time
 
         self.framework = FunctionalTestFramework()
         self.load_cms_conf()
 
-        self.ps = ProgramStarter(cpu_limits)
+        self.ps = ProgramStarter()
 
         # Map from task name to (task id, task_module).
         self.task_id_map = {}
@@ -386,14 +386,8 @@ class TestRunner:
                 for lang in test.languages:
                     yield (test, lang)
 
-    def submit_tests(self, concurrent_submit_and_eval: bool = True):
-        """Create the tasks, and submit for all languages in all tests.
-
-        concurrent_submit_and_eval: if False, start ES only
-            after CWS received all the submissions, with the goal of
-            having a clearer view of the time each step takes.
-
-        """
+    def submit_tests(self):
+        """Create the tasks, and submit for all languages in all tests."""
         # Pre-install all tasks in the contest. We start the other services
         # after this to ensure they pick up the new tasks before receiving
         # data for them.
@@ -408,8 +402,7 @@ class TestRunner:
         # waiting for ES to start before submitting, we ensure CWS can
         # send the notification for all submissions.
         self.ps.start("ContestWebServer", contest=self.contest_id)
-        if concurrent_submit_and_eval:
-            self.ps.start("EvaluationService", contest=self.contest_id)
+        self.ps.start("EvaluationService", contest=self.contest_id)
         self.ps.wait()
 
         self.ps.start("ProxyService", contest=self.contest_id)
@@ -436,8 +429,6 @@ class TestRunner:
                 logging.error("(FAILED (while submitting): %s)", f)
                 self.failures.append((test, lang, str(f)))
 
-        if not concurrent_submit_and_eval:
-            self.ps.start("EvaluationService", contest=self.contest_id)
         self.ps.wait()
 
     def wait_for_evaluation(self):

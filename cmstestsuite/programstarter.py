@@ -24,7 +24,6 @@ import atexit
 import json
 import logging
 import os
-import re
 import signal
 import socket
 import subprocess
@@ -101,13 +100,11 @@ class RemoteService:
 class Program:
     """An instance of a program, which might be running or not."""
 
-    def __init__(self, cms_config, service_name, shard=0, contest=None,
-                 cpu_limit=None):
+    def __init__(self, cms_config, service_name, shard=0, contest=None):
         self.cms_config = cms_config
         self.service_name = service_name
         self.shard = shard
         self.contest = contest
-        self.cpu_limit = cpu_limit
         self.instance = None
         self.healthy = False
 
@@ -266,22 +263,13 @@ class Program:
         else:
             stdout = subprocess.DEVNULL
             stderr = subprocess.STDOUT
-        instance = subprocess.Popen(cmdline, stdout=stdout, stderr=stderr)
-        if self.cpu_limit is not None:
-            logger.info("Limiting %s to %d%% CPU time",
-                        self.coord, self.cpu_limit)
-            # cputool terminates on its own when the main program terminates.
-            subprocess.Popen(["cputool", "-c", str(self.cpu_limit),
-                              "-p", str(instance.pid)])
-        return instance
+        return subprocess.Popen(cmdline, stdout=stdout, stderr=stderr)
 
 
 class ProgramStarter:
     """Utility to keep track of all programs started."""
 
-    def __init__(self, cpu_limits=None):
-        self.cpu_limits = cpu_limits if cpu_limits is not None else []
-
+    def __init__(self):
         self.framework = FunctionalTestFramework()
         self.cms_config = self.framework.get_cms_config()
 
@@ -291,20 +279,9 @@ class ProgramStarter:
         # Map Program: check_function
         self._check_to_perform = {}
 
-    def _cpu_limit_for_service(self, service_name):
-        limit = None
-        for regex, l in self.cpu_limits:
-            if re.match(regex, service_name):
-                if limit is None:
-                    limit = l
-                limit = min(limit, l)
-        return limit
-
     def start(self, service_name, shard=0, contest=None):
         """Start a CMS service."""
-        cpu_limit = self._cpu_limit_for_service(service_name)
-        p = Program(self.cms_config, service_name, shard, contest,
-                    cpu_limit=cpu_limit)
+        p = Program(self.cms_config, service_name, shard, contest)
         p.start()
         self._programs[(service_name, shard, contest)] = p
 
