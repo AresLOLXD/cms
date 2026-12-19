@@ -222,7 +222,7 @@ class TestCwsContrast(unittest.TestCase):
         # Scenario: Contrast in every theme (CWS)
         css = CWS_CSS.read_text(encoding="utf-8")
         self.assertRegex(
-            css, r"(?m)^td\.status a\.details \{\s*"
+            css, r"(?m)^td\.status button\.details \{\s*"
             r"color: var\(--details-link\);\s*\}")
         bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
         alpha = float(re.search(

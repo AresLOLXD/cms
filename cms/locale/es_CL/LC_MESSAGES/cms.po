@@ -855,6 +855,9 @@ msgstr "Puedes enviar cualquier subconjunto de los archivos de salida en un mism
 msgid "You can submit %(submissions_left)s more solution(s)."
 msgstr "Puedes enviar %(submissions_left)s soluciones más."
 
+msgid "Programming language"
+msgstr "Lenguaje de programación"
+
 msgid "Submit"
 msgstr "Enviar"
 

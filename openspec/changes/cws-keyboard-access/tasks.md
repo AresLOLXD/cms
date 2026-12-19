@@ -1,12 +1,12 @@
 ## 1. Details buttons
 
-- [ ] 1.1 "details" and the pending image are buttons in the templates, the status poll, the user test status handler and the stylesheet; tests for the markup of the rows and of a polled row
-- [ ] 1.2 Focus returns to the button when the dialog closes and stays on it when the row is updated; script tests
+- [x] 1.1 "details" and the pending image are buttons in the templates, the status poll, the user test status handler and the stylesheet; tests for the markup of the rows and of a polled row
+- [x] 1.2 Focus returns to the button when the dialog closes and stays on it when the row is updated; script tests
 
 ## 2. Subtask headings and language list
 
-- [ ] 2.1 Headings get button semantics, `aria-expanded` and Enter/Space after the details load; script test
-- [ ] 2.2 Language lists get the "Programming language" name; `cms.pot`, `es` and `es_CL` catalogs; tests
+- [x] 2.1 Headings get button semantics, `aria-expanded` and Enter/Space after the details load; script test
+- [x] 2.2 Language lists get the "Programming language" name; `cms.pot`, `es` and `es_CL` catalogs; tests
 
 ## 3. Verify
 

@@ -80,14 +80,14 @@ body {
     color: inherit;
 }
 
-/*** "details" links of the submission and user test lists: apart from the
+/*** "details" buttons of the submission and user test lists: apart from the
    status text, and in a color that is readable on striped rows too. */
 
 td.status .details {
     margin-left: 0.5rem;
 }
 
-td.status a.details {
+td.status button.details {
     color: var(--details-link);
 }
 

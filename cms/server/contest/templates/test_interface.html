@@ -23,6 +23,10 @@ $(document).on("click", ".user_test_list tbody tr td.status .details", function 
     var task_id = $this.parent().parent().parent().parent().attr("data-task");
     var user_test_id = $this.parent().parent().attr("data-user-test");
     var modal = $("#user_test_detail");
+    // Bootstrap returns the focus only to its own triggers.
+    modal.one("hidden.bs.modal", function () {
+        $this.trigger("focus");
+    });
     // A new element for each opening: .load() fills its target before any check
     // can run, so a late answer must find an element that has left the page.
     var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
@@ -140,7 +144,7 @@ $(document).ready(function () {
                     <input type="file" class="form-control" id="input_file_{{ task.id }}" name="input"/>
                 </div>
                 <div class="mb-2">
-                    <select class="form-select" name="language">
+                    <select class="form-select" name="language" aria-label="{% trans %}Programming language{% endtrans %}">
 {% for lang in task.get_allowed_languages() or [] %}
                         <option value="{{ lang }}">{{ lang }}</option>
 {% endfor %}

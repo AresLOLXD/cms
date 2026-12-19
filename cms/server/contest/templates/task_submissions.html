@@ -38,6 +38,12 @@ var TASK_LANGUAGES = {
 $(document).on("click", ".submission_list tbody tr td.status .details", function (event) {
     var submission_id = $(this).parent().parent().attr("data-submission");
     var modal = $("#submission_detail");
+    // Bootstrap returns the focus only to its own triggers. The row is looked up
+    // again: a status poll may have replaced the button meanwhile.
+    modal.one("hidden.bs.modal", function () {
+        $(".submission_list tbody tr[data-submission=\"" + submission_id + "\"] td.status .details")
+            .trigger("focus");
+    });
     // A new element for each opening: .load() fills its target before any check
     // can run, so a late answer must find an element that has left the page.
     var content = $("<div></div>").appendTo(modal.find(".modal-body").empty());
@@ -48,9 +54,19 @@ $(document).on("click", ".submission_list tbody tr td.status .details", function
             return;
         }
         var details = $(this);
-        details.find(".score_details .subtask .subtask-head").click(function () {
-            $(this).parent().toggleClass("open");
-        });
+        // The score type's headings are plain divs: make each one a button.
+        details.find(".score_details .subtask .subtask-head")
+            .attr("role", "button").attr("tabindex", "0").attr("aria-expanded", "false")
+            .on("click", function () {
+                var open = $(this).parent().toggleClass("open").hasClass("open");
+                $(this).attr("aria-expanded", String(open));
+            })
+            .on("keydown", function (event) {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();  // Space would scroll the dialog.
+                    $(this).trigger("click");
+                }
+            });
         // The score type's html has only CMS class names; each table scrolls sideways by itself.
         details.find(".score_details table.testcase-list").addClass("table table-bordered table-striped")
             .wrap('<div class="table-responsive"></div>');
@@ -117,14 +133,20 @@ update_score = function(score_elem, task_score_elem,
 update_scores = function (submission_id, data) {
     var row = $(".submission_list tbody tr[data-submission=\"" + submission_id + "\"]");
     row.attr("data-status", data["status"]);
-    row.children("td.status").text(data["status_text"]);
+    var cell = row.children("td.status");
+    // The new button takes the focus of the one it replaces.
+    var had_focus = cell.find(".details").is(document.activeElement);
+    cell.text(data["status_text"]);
     var terminal_status = is_status_terminal(data["status"]);
     if (!terminal_status) {
-        row.children("td.status").append(
-            $("<img class=\"details float-end\" src=\"{{ static_url("static", "loading.gif") }}\"/>"));
+        cell.append(
+            $("<button type=\"button\" class=\"details float-end btn btn-link p-0\" aria-label=\"{% trans %}details{% endtrans %}\"><img alt=\"\" src=\"{{ static_url("static", "loading.gif") }}\"/></button>"));
     } else {
-        row.children("td.status").append(
-            $("<a class=\"details float-end\">{% trans %}details{% endtrans %}</a>"));
+        cell.append(
+            $("<button type=\"button\" class=\"details float-end btn btn-link p-0\">{% trans %}details{% endtrans %}</button>"));
+    }
+    if (had_focus) {
+        cell.find(".details").trigger("focus");
     }
     if (terminal_status) {
         update_score(
@@ -287,7 +309,7 @@ $(document).ready(function () {
   {% endfor %}
   {% if task.submission_format|any("endswith", ".%l") %}
                 <div class="mb-2">
-                    <select class="form-select" name="language">
+                    <select class="form-select" name="language" aria-label="{% trans %}Programming language{% endtrans %}">
   {% for lang in task.get_allowed_languages() or [] %}
                         <option value="{{ lang }}">{{ lang }}</option>
   {% endfor %}

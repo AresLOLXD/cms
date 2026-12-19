@@ -34,6 +34,7 @@ from types import SimpleNamespace
 from cms import TOKEN_MODE_DISABLED, TOKEN_MODE_INFINITE
 from cms.db import SubmissionResult
 from cms.locale import DEFAULT_TRANSLATION
+from cmstestsuite.unit_tests.server.admin.aws_catalog import CMS_SPANISH
 from cmstestsuite.unit_tests.server.contest.controls_menu_cws_test import \
     XSRF, logged_in_page
 from cmstestsuite.unit_tests.server.contest.theme_cws_test import TEMPLATES
@@ -88,8 +89,9 @@ def submissions_page(submission_format: list[str] = ["sum.%l"],
                      files: list[str] | None = None,
                      score_type: SimpleNamespace | None = make_score_type(),
                      tokens: str = TOKEN_MODE_INFINITE,
-                     partial: bool = False) -> str:
+                     partial: bool = False, **params) -> str:
     task = make_task(submission_format, score_type)
+    params.setdefault("translation", DEFAULT_TRANSLATION)
     submissions = [
         make_submission(task, opaque_id, status,
                         submission_format if files is None else files)
@@ -99,12 +101,12 @@ def submissions_page(submission_format: list[str] = ["sum.%l"],
         contest=SimpleNamespace(description="Contest", name="c",
                                 languages=[], tasks=[task],
                                 allow_registration=False),
-        translation=DEFAULT_TRANSLATION, task=task, submissions=submissions,
+        task=task, submissions=submissions,
         contest_url=lambda *parts: "/c/" + "/".join(map(str, parts)),
         public_score=20, tokened_score=0, is_score_partial=partial,
         tokens_contest=tokens, tokens_tasks=tokens, tokens_task=tokens,
         tokens_info=(-1, None, None), submissions_left=None,
-        submissions_download_allowed=True)
+        submissions_download_allowed=True, **params)
 
 
 def table_rows(html: str) -> str:
@@ -230,6 +232,9 @@ DETAILS_BODY = "<div></div>.appendTo(#submission_detail.find(.modal-body)" \
     ".empty())"
 DETAILS_LOAD = DETAILS_BODY + ".load(tasks/sum/submissions/ID/details)"
 SUBTASK_HEADS = ".score_details .subtask .subtask-head"
+# The headings become buttons for the keyboard and assistive technology.
+SUBTASK_CLICK = ("body.find(%s).attr(role,button).attr(tabindex,0)"
+                 ".attr(aria-expanded,false).on(click)" % SUBTASK_HEADS)
 
 
 class TestDownloads(unittest.TestCase):
@@ -314,6 +319,9 @@ class TestScores(unittest.TestCase):
 
         self.assertEqual(rules["td.status .details"],
                          {"margin-left": "0.5rem"})
+        # a button, not the link it was, with the color that was the link's
+        self.assertEqual(rules["td.status button.details"],
+                         {"color": "var(--details-link)"})
 
     def test_a_polled_row_uses_the_markup_of_the_server(self):
         # Requirement: score updates keep working with the new markup
@@ -325,12 +333,21 @@ class TestScores(unittest.TestCase):
             statuses=(("2", SubmissionResult.SCORED),))
         script = pending[:pending.index("</head>")].replace('\\"', '"')
 
-        status_element = r'<(a|img) class="(details[^"]*)"'
-        in_rows = set(re.findall(status_element, table_rows(pending))
-                      + re.findall(status_element, table_rows(done)))
-        self.assertEqual(in_rows, {("a", "details float-end"),
-                                   ("img", "details float-end")})
-        self.assertEqual(set(re.findall(status_element, script)), in_rows)
+        status_element = (r'(<button type="button" class="details[^"]*"'
+                          r'[^>]*>)\s*(<img alt="" src="[^"]*"\s*/?>|details)')
+
+        def elements(html: str) -> set[tuple[str, str]]:
+            return {(tag, content.split(" src=")[0])
+                    for tag, content in re.findall(status_element, html)}
+
+        button = ('<button type="button" class="details float-end btn '
+                  'btn-link p-0"')
+        in_rows = elements(table_rows(pending)) | elements(table_rows(done))
+        self.assertEqual(in_rows, {
+            (button + ">", "details"),
+            (button + ' aria-label="details">', '<img alt=""')})
+        self.assertEqual(elements(script), in_rows)
+        self.assertNotRegex(table_rows(pending) + script, r'<a class="details')
         spinner = '<img class="ms-1" src="static/loading.gif"'
         self.assertEqual(pending[pending.index("</head>"):].count(spinner), 2)
         self.assertIn(spinner, script)
@@ -382,12 +399,30 @@ class TestDetailsScript(unittest.TestCase):
     def test_loaded_subtasks_open_and_close(self):
         # Scenario: Expanding a subtask
         # (the arrow follows the "open" class in the stylesheet)
-        loaded, clicked = self.open_details(
-            "success", ["body.find(%s).click()" % SUBTASK_HEADS, "head"])[1:]
+        is_open = "head.parent().toggleClass(open).hasClass(open)"
+        for now_open in (True, False):
+            loaded, clicked = run_page_script(submissions_page(), [
+                [DETAILS_CLICK, "link", {}],
+                [DETAILS_LOAD, "body", "", "success"],
+                [SUBTASK_CLICK, "head", {}]], {is_open: now_open})[1:]
 
-        self.assertEqual(clicked, ["head.parent()",
-                                   "head.parent().toggleClass(open)"])
-        self.assertNotIn("prepend", " ".join(loaded))
+            self.assertEqual(clicked, [
+                "head.parent()", "head.parent().toggleClass(open)", is_open,
+                "head.attr(aria-expanded,%s)" % str(now_open).lower()])
+            self.assertNotIn("prepend", " ".join(loaded))
+
+    def test_loaded_subtask_headings_work_with_the_keyboard(self):
+        # Scenario: Expanding a subtask with the keyboard
+        keydown = SUBTASK_CLICK + ".on(keydown)"
+        loaded, enter, space, tab = self.open_details(
+            "success", [keydown, "head", {"key": "Enter"}],
+            [keydown, "head", {"key": " "}],
+            [keydown, "head", {"key": "Tab"}])[1:]
+
+        self.assertIn(SUBTASK_CLICK, loaded)
+        self.assertEqual(enter, ["head.trigger(click)"])
+        self.assertEqual(space, ["head.trigger(click)"])
+        self.assertEqual(tab, [])
 
     def test_loaded_test_case_tables_scroll_by_themselves(self):
         # Requirement: Pages fit narrow screens (a table wider than the
@@ -399,6 +434,34 @@ class TestDetailsScript(unittest.TestCase):
         self.assertIn(classes, loaded)
         self.assertIn(classes + '.wrap(<div class="table-responsive"></div>)',
                       loaded)
+
+
+    def test_the_focus_returns_to_the_details_of_its_row(self):
+        # Scenario: Details with the keyboard
+        # (the button is found again: a poll may have replaced it)
+        row = "link.parent().parent().attr(data-submission)"
+        closed = run_page_script(submissions_page(), [
+            [DETAILS_CLICK, "link", {}],
+            ["#submission_detail.one(hidden.bs.modal)", "modal", {}]],
+            {row: "7"})[1]
+
+        button = ('.submission_list tbody tr[data-submission="7"] '
+                  'td.status .details')
+        self.assertEqual(closed, [button + ".trigger(focus)"])
+
+    def test_an_updated_row_keeps_the_focus(self):
+        # Scenario: A row that is updated while it has the focus
+        cell = ('.submission_list tbody tr[data-submission="7"]'
+                '.children(td.status)')
+        data = {"status": SubmissionResult.COMPILING,
+                "status_text": "Compiling..."}
+        for focused in (True, False):
+            calls = run_page_script(submissions_page(), [
+                ["update_scores", None, "7", data]],
+                {cell + ".find(.details).is()": focused})[0]
+
+            focus = cell + ".find(.details).trigger(focus)"
+            self.assertEqual(focus in calls, focused)
 
 
 class TestDetailsDialog(unittest.TestCase):
@@ -475,7 +538,8 @@ class TestPage(unittest.TestCase):
                          r'<input type="file" class="form-control"\s+'
                          r'id="input0" name="sum.%l"\s+onchange="CMS')
         self.assertRegex(with_language[0],
-                         r'<select class="form-select" name="language">\s*'
+                         r'<select class="form-select" name="language"\s+'
+                         r'aria-label="Programming language">\s*'
                          r'<option value="C\+\+17 / g\+\+">')
 
         two_files = forms(submissions_page(["a.txt", "b.txt"]))
@@ -495,6 +559,13 @@ class TestPage(unittest.TestCase):
             self.assertIn('<button type="submit" class="btn btn-success">', form)
             self.assertIn('<button type="reset" class="btn btn-secondary">',
                           form)
+
+    def test_the_language_list_is_named_in_the_language_of_the_page(self):
+        # Scenario: Choosing a language
+        html = submissions_page(translation=CMS_SPANISH,
+                                gettext=CMS_SPANISH.gettext)
+
+        self.assertIn('aria-label="Lenguaje de programación"', html)
 
     def test_the_page_renders_without_submissions_or_tokens(self):
         # Requirement: the page keeps working with no score type, no
