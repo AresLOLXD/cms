@@ -36,10 +36,10 @@ ROOT = Path(importlib.util.find_spec("cms").origin).parent.parent
 
 # path -> (version, license, text of the file that proves the version).
 VENDORED = {
-    "cms/server/static/jq/jquery-3.7.1.min.js":
-        ("3.7.1", "MIT", "jQuery v3.7.1"),
+    "cms/server/static/jq/jquery-4.1.0.min.js":
+        ("4.1.0", "MIT", "jQuery v4.1.0"),
     "cmsranking/static/lib/jquery.js":
-        ("3.7.1", "MIT", "jQuery v3.7.1"),
+        ("4.1.0", "MIT", "jQuery v4.1.0"),
     "cms/server/contest/static/css/bootstrap.min.css":
         ("5.3.9", "MIT", "Bootstrap  v5.3.9"),
     "cms/server/contest/static/js/bootstrap.bundle.min.js":
