@@ -10,4 +10,4 @@
 
 ## 3. Verify
 
-- [ ] 3.1 `openspec validate cws-keyboard-access --strict`, the CWS and locale tests, `npm run lint`, the Scenario to test check, and a keyboard pass in the browser
+- [x] 3.1 `openspec validate cws-keyboard-access --strict`, the CWS and locale tests, `npm run lint`, the Scenario to test check, and a keyboard pass in the browser

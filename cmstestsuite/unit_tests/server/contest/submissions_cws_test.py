@@ -324,6 +324,7 @@ class TestScores(unittest.TestCase):
                          {"color": "var(--details-link)"})
 
     def test_a_polled_row_uses_the_markup_of_the_server(self):
+        # Scenario: A submission that is still being judged
         # Requirement: score updates keep working with the new markup
         # (the script that follows a submission writes the same status
         # elements as the template)
