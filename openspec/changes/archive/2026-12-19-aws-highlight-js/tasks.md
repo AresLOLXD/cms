@@ -7,4 +7,4 @@
 
 ## 2. Verify
 
-- [ ] 2.1 `openspec validate aws-highlight-js --strict`, both unit test groups, `pyflakes`, `npm run lint`, the Scenario to test check, and a browser pass of the viewer and the diff in light and dark
+- [x] 2.1 `openspec validate aws-highlight-js --strict`, both unit test groups, `pyflakes`, `npm run lint`, the Scenario to test check, and a browser pass of the viewer and the diff in light and dark
