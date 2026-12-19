@@ -365,6 +365,24 @@ class TestFileViewer(unittest.TestCase):
         self.assertNotIn("<span", code)
         self.assertEqual(shown_text(code), content)
 
+    def test_a_comment_with_a_line_separator(self):
+        # Scenario: A comment with a line separator
+        for name in ("a.cpp", "a.pas"):
+            for separator in ("\u2028", "\u2029"):
+                content = "// a%sint b;\n// c\n" % separator
+                shown = open_file(name, content)
+                code = element(shown, "code")
+
+                self.assertNotIn("\u2028", code, name)
+                self.assertNotIn("\u2029", code, name)
+                self.assertIn(
+                    '<span class="hljs-comment">// a\ufffdint b;</span>',
+                    code, name)
+                self.assertEqual(numbers(shown), ["1", "2"], name)
+                copied = run("open(%s, %s); press_copy();"
+                             % (json.dumps(name), json.dumps(content)))
+                self.assertEqual(copied["clipboard"], content, name)
+
     def test_a_huge_testcase_input(self):
         # Scenario: A huge testcase input
         shown = open_file("input_<b>", "1" * 100001)
