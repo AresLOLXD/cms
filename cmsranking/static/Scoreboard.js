@@ -493,6 +493,9 @@ var Scoreboard = new function () {
         var $row = $(old_user["row"]);
 
         self.user_list.splice(old_user["index"], 1);
+        for (var i = 0; i < self.user_list.length; i += 1) {
+            self.user_list[i]["index"] = i;
+        }
         delete old_user["row"];
         delete old_user["index"];
 
