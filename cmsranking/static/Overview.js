@@ -439,7 +439,8 @@ var Overview = new function () {
                 break;
         }
 
-        var marker = self.element(self.svg, "g", {"cursor": "pointer", "opacity": 0});
+        var marker = self.element(self.svg, "g", {
+            "cursor": "pointer", "opacity": 0, "tabindex": 0, "role": "button"});
         self.element(marker, "path", {
             "fill": color_b,
             "stroke": color_a,
@@ -452,8 +453,15 @@ var Overview = new function () {
             "text-anchor": "end",
             "dominant-baseline": "central"}).textContent = self.transform_key(user);
 
-        marker.addEventListener("click", function () {
+        var scroll = function () {
             Scoreboard.scroll_into_view(user["key"]);
+        };
+        marker.addEventListener("click", scroll);
+        marker.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                scroll();
+            }
         });
 
         user["markers"] = marker;
@@ -480,6 +488,11 @@ var Overview = new function () {
 
     self.update_marker = function (user, s_h, u_h, r_h, t) {
         var marker = user["markers"];
+
+        marker.setAttribute("aria-label", self.format("{0}, {1} {2}, {3} {4}",
+            Scoreboard.full_name(user),
+            I18n.t("col.score"), round_to_str(user["global"], DataStore.global_score_precision),
+            I18n.t("col.rank"), user["rank"]));
 
         // A marker that is still fading in moves at once.
         if (marker.tweens && marker.tweens.opacity) {

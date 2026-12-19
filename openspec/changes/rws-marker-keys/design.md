@@ -8,7 +8,7 @@ A marker is an SVG `<g>` built by `create_marker` in `Overview.js`, with a click
 
 - `tabindex="0"`, `role="button"` and a `keydown` listener on the `<g>`: an SVG element cannot be a native `<button>`. Enter and Space call the same function as the click, after `preventDefault()`.
 - `aria-label` is set in `update_marker`, so the name follows the data with no new hook. Its text is `<full name>, <col.score> <score>, <col.rank> <rank>`: the existing catalog keys, no new strings.
-- The default focus ring of the browser is kept: no focus styling of our own.
+- The browser's default focus ring is kept for the keyboard. Chromium also draws it on a mouse click on a focusable SVG element, which a click on a marker did not do before, so one CSS rule removes it when the focus is not `:focus-visible`.
 
 ## Risks / Trade-offs
 

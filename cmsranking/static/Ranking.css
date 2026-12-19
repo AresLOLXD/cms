@@ -450,6 +450,11 @@ abbr {
     color: var(--chart-text);
 }
 
+/* Chromium rings any focused SVG element, after a mouse click too. */
+#Overview g:focus:not(:focus-visible) {
+    outline: none;
+}
+
 .powered_by {
     color: var(--footer-text);
     text-align: center;

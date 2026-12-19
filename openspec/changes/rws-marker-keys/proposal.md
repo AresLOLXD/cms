@@ -22,4 +22,4 @@ None.
 
 ## Impact
 
-`cmsranking/static/Overview.js` and its node tests. No new texts, no server, API or data change.
+`cmsranking/static/Overview.js` and its node tests, one rule in `Ranking.css`. No new texts, no server, API or data change.
