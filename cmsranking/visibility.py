@@ -878,11 +878,11 @@ class VisibilityGuard:
             return self._logout()(environ, start_response)
         if not hidden and not (staff and frozen) and \
                 path in INDEX_PATHS and request.method in ("GET", "HEAD"):
-            # The index page has a Last-Modified and nothing else (or, by
-            # its file name, a max-age of 12 hours), so a browser would
-            # keep it without asking, and show the scoreboard instead of
-            # the notice once the group is hidden. (What the staff see of
-            # a hidden or frozen group is private, whatever this says.)
+            # The index page must never be kept without asking, or a
+            # browser would show the scoreboard instead of the notice once
+            # the group is hidden: this does not depend on what the app
+            # says about it. (What the staff see of a hidden or frozen
+            # group is private, whatever this says.)
             start_response = _cache_control(start_response, REVALIDATE)
         if path == "/events" and request.method == "GET" \
                 and self._missed_a_change(request, now):
