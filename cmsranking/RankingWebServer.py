@@ -487,6 +487,7 @@ class RootHandler:
         response.last_modified = \
             datetime.fromtimestamp(os.path.getmtime(self.path), timezone.utc)\
                     .replace(tzinfo=None, microsecond=0)
+        response.cache_control.no_cache = True
         # TODO check for If-Modified-Since and If-None-Match
         response.response = wrap_file(environ, open(self.path, 'rb'))
         response.direct_passthrough = True
@@ -702,6 +703,8 @@ def build_ranking_app(config: Config, lib_dir: str, web_dir: str):
         HistoryHandler(stores),
         PublicConfigHandler(config.public))
 
+    # cache_timeout=0: browsers ask for each file again (the ETag makes the
+    # answer a 304), so a page never runs the scripts of an older version.
     wsgi_app = SharedDataMiddleware(DispatcherMiddleware(
         toplevel_handler, {
             '/contests': StoreHandler(
@@ -729,7 +732,7 @@ def build_ranking_app(config: Config, lib_dir: str, web_dir: str):
                 os.path.join(lib_dir, 'flags', '%(name)s'),
                 os.path.join(web_dir, 'img', 'flag.png')),
             '/sublist': SubListHandler(stores),
-        }), {'/': web_dir})
+        }), {'/': web_dir}, cache_timeout=0)
 
     # The visibility guard wakes the event streams through it.
     wsgi_app.event_source = toplevel_handler.event_handler

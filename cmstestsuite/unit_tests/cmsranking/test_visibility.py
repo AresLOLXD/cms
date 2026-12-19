@@ -436,7 +436,7 @@ class TestStaffLogin(VisibilityTestCase):
         for headers in [{}, self.with_cookie(cookie)]:
             response = self.client.get("/olim/Ranking.js", headers=headers)
             self.assertEqual(response.headers["Cache-Control"],
-                             "max-age=43200, public")
+                             "max-age=0, public")
 
     def test_staff_cookie_grants_access_and_banner(self):
         cookie = self.cookie_from(self.login("s3cret"))
@@ -795,8 +795,8 @@ class TestLoginQueueLimit(VisibilityTestCase):
 class TestIndexPage(VisibilityTestCase):
     """A browser must ask again for the index page of a group.
 
-    The page has a Last-Modified and no Cache-Control, so a browser keeps
-    it for a while without asking. A visitor who loaded it while the group
+    A browser may keep a page with a Last-Modified and no Cache-Control
+    for a while without asking. A visitor who loaded it while the group
     was visible would then get the scoreboard, and none of the data, from
     its cache once the group is hidden, instead of the notice.
 
@@ -851,15 +851,23 @@ class TestIndexPage(VisibilityTestCase):
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertIn('action="staff-login"', response.get_data(as_text=True))
 
-    def test_other_pages_keep_their_caching(self):
-        response = self.client.get("/olim/Ranking.js")
-        self.assertEqual(response.headers["Cache-Control"],
-                         "max-age=43200, public")
+    def test_static_files_are_revalidated(self):
+        # A file kept without asking could be older than the page that
+        # loads it, after an update.
+        for path in ("/Ranking.html", "/Ranking.js", "/olim/Ranking.js"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.headers["Cache-Control"],
+                                 "max-age=0, public")
+                again = self.client.get(path, headers={
+                    "If-None-Match": response.headers["ETag"]})
+                self.assertEqual(again.status_code, 304)
+                self.assertEqual(again.get_data(), b"")
 
-    def test_index_of_the_root_ranking_is_unchanged(self):
+    def test_index_of_the_root_ranking_is_revalidated(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("Cache-Control", response.headers)
+        self.assertEqual(response.headers["Cache-Control"], "no-cache")
         self.assertIn("Last-Modified", response.headers)
 
 
