@@ -144,7 +144,8 @@ $(document).ready(function() {
             {% if next_page is not none %}
             <input type="hidden" name="next" value="{{ next_page }}">
             {% endif %}
-            <input type="hidden" name="new_user" value="true" />
+            {# Firefox would restore "join" on a reload, with the "new user" view shown #}
+            <input type="hidden" name="new_user" value="true" autocomplete="off" />
             <fieldset>
                 <div id="profile">
                     <div class="register_field mb-3">

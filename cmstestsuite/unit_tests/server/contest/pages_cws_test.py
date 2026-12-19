@@ -241,8 +241,8 @@ class TestRegistrationPage(unittest.TestCase):
         self.assertIn(XSRF, form)
         self.assertIn('<input type="hidden" name="next" value="/c/tasks">',
                       form)
-        self.assertIn('<input type="hidden" name="new_user" value="true" />',
-                      form)
+        self.assertIn('<input type="hidden" name="new_user" value="true" '
+                      'autocomplete="off" />', form)
         for field, name in (("first_name", "first_name"),
                             ("last_name", "last_name"), ("email", "email"),
                             ("username", "username"),
@@ -283,6 +283,9 @@ class TestRegistrationPage(unittest.TestCase):
                        r'[^<>]*>', form),
             ['<button type="submit" class="btn btn-primary btn-lg" disabled '
              'autocomplete="off">'])
+        # nor bring back the join choice on a reload, which the pills would
+        # not show and which skips the check of the confirmation
+        self.assertIn('name="new_user" value="true" autocomplete="off"', form)
 
     def test_the_browser_checks_the_user_name_as_the_server_does(self):
         # Issue #92: browsers compile the pattern with the v flag, where a
