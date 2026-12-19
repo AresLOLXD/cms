@@ -269,7 +269,9 @@ CMS.AWSUtils.fill_code = function(element, text, language) {
     if (/[^ \t\r\n]{100}|\s{1000}/.test(text)) {
         language = "plaintext";
     }
-    return element.html(hljs.highlight(text, {language: language}).value);
+    // highlight.js ends a "//" comment at these two; C++ and Pascal do not.
+    const shown = text.replace(/[\u2028\u2029]/g, "\ufffd");
+    return element.html(hljs.highlight(shown, {language: language}).value);
 };
 
 /**
