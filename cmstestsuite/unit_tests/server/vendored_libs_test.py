@@ -50,8 +50,6 @@ VENDORED = {
         ("1.30.0", "MIT", "PrismJS 1.30.0"),
     "cms/server/admin/static/prism.css":
         ("1.30.0", "MIT", "PrismJS 1.30.0"),
-    "cmsranking/static/lib/raphael.js":
-        ("2.3.0", "MIT", 'e.version="2.3.0"'),
 }
 
 # Every page the three web servers can serve.

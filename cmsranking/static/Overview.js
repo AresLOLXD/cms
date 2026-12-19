@@ -23,13 +23,79 @@ var Overview = new function () {
     self.PAD_L = 10;
     self.PAD_R = 10;
 
+
+    /** SVG DRAWING */
+
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    var NUMBER = /-?\d+(\.\d+)?(e-?\d+)?/g;
+
+    // Appends a new SVG element to parent.
+    self.element = function (parent, tag, attrs) {
+        var element = document.createElementNS(SVG_NS, tag);
+        for (var name in attrs) {
+            element.setAttribute(name, attrs[name]);
+        }
+        parent.appendChild(element);
+        return element;
+    };
+
+    // Replaces {0}, {1}, ... in template with the other arguments.
+    self.format = function (template, ...values) {
+        return template.replace(/\{(\d+)\}/g, function (match, i) {
+            return values[i];
+        });
+    };
+
+    // Stops the tween of an attribute, leaving its current value.
+    self.stop = function (element, name) {
+        if (element.tweens) {
+            cancelAnimationFrame(element.tweens[name]);
+            delete element.tweens[name];
+        }
+    };
+
+    // Moves the numbers in an attribute linearly from their current values to
+    // those of value, in t milliseconds, replacing any tween of the attribute.
+    // Both values must hold the same amount of numbers. done is called when a
+    // tween ends (t > 0).
+    self.animate = function (element, name, value, t, done) {
+        self.stop(element, name);
+        if (!t) {
+            element.setAttribute(name, value);
+            return;
+        }
+        var from = element.getAttribute(name).match(NUMBER);
+        var start = performance.now();
+        var tweens = element.tweens || (element.tweens = {});
+        var step = function (now) {
+            var p = Math.max(0, Math.min((now - start) / t, 1));
+            if (p < 1) {
+                var i = 0;
+                element.setAttribute(name, String(value).replace(NUMBER, function (to) {
+                    var a = Number(from[i++]);
+                    return a + (to - a) * p;
+                }));
+                tweens[name] = requestAnimationFrame(step);
+            } else {
+                element.setAttribute(name, value);
+                delete tweens[name];
+                if (done) {
+                    done();
+                }
+            }
+        };
+        tweens[name] = requestAnimationFrame(step);
+    };
+
+
     self.init = function () {
         var $elem = $("#Overview");
 
         self.width = $elem.width();
         self.height = $elem.height();
 
-        self.paper = Raphael($elem[0], self.width, self.height);
+        self.svg = self.element($elem[0], "svg", {"width": self.width, "height": self.height});
+        self.svg.style.webkitTapHighlightColor = "transparent";
 
         self.create_score_chart();
 
@@ -41,7 +107,9 @@ var Overview = new function () {
             self.width = $elem.width();
             self.height = $elem.height();
 
-            self.paper.setSize(self.width, self.height);
+            self.svg.setAttribute("width", self.width);
+            self.svg.setAttribute("height", self.height);
+            self.rank_header.setAttribute("x", self.width - 4);
 
             self.update_score_chart(0);
 
@@ -57,14 +125,6 @@ var Overview = new function () {
                 data["markers"] = old_data["markers"];
                 delete old_data["markers"];
             }
-            if (old_data["marker_c_anim"]) {
-                data["marker_c_anim"] = old_data["marker_c_anim"];
-                delete old_data["marker_c_anim"];
-            }
-            if (old_data["marker_u_anim"]) {
-                data["marker_u_anim"] = old_data["marker_u_anim"];
-                delete old_data["marker_u_anim"];
-            }
             if ($.inArray(old_data, self.user_list) != -1) {
                 self.user_list.splice($.inArray(old_data, self.user_list), 1, data);
             }
@@ -76,18 +136,23 @@ var Overview = new function () {
 
 
         // HEADERS (the score and rank labels)
-        self.paper.setStart();
-        self.paper.text(4, 10, I18n.t("col.score")).attr("text-anchor", "start");
-        self.paper.text(self.width - 4, 10, I18n.t("col.rank")).attr("text-anchor", "end");
-        var set = self.paper.setFinish();
-        set.attr({"font-size": "12px", "fill": "#000000", "stroke": "none", "font-family": "sans-serif", "opacity": 0});
+        var headers = self.element(self.svg, "g", {"opacity": 0});
+        var create_header = function (x, anchor, text) {
+            var header = self.element(headers, "text", {
+                "x": x, "y": 10, "text-anchor": anchor, "dominant-baseline": "central",
+                "font-size": "12px", "font-family": "sans-serif", "fill": "#000000"});
+            header.textContent = text;
+            return header;
+        };
+        create_header(4, "start", I18n.t("col.score"));
+        self.rank_header = create_header(self.width - 4, "end", I18n.t("col.rank"));
 
         $elem.mouseenter(function () {
-            set.animate({"opacity": 1}, 1000);
+            self.animate(headers, "opacity", 1, 1000);
         });
 
         $elem.mouseleave(function () {
-            set.animate({"opacity": 0}, 1000);
+            self.animate(headers, "opacity", 0, 1000);
         });
 
 
@@ -106,32 +171,32 @@ var Overview = new function () {
     /** SCORE & RANK AXIS */
 
     self.update_score_axis = function () {
-        var d = Raphael.format("M {1},{3} L {1},{7} M {0},{4} L {2},{4} M {0},{5} L {2},{5} M {0},{6} L {2},{6}",
-                               self.PAD_L - 4,
-                               self.PAD_L,
-                               self.PAD_L + 4,
-                               self.PAD_T,
-                               self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.25,
-                               self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.50,
-                               self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.75,
-                               self.height - self.PAD_B);
+        var d = self.format("M {1},{3} L {1},{7} M {0},{4} L {2},{4} M {0},{5} L {2},{5} M {0},{6} L {2},{6}",
+                            self.PAD_L - 4,
+                            self.PAD_L,
+                            self.PAD_L + 4,
+                            self.PAD_T,
+                            self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.25,
+                            self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.50,
+                            self.PAD_T + (self.height - self.PAD_T - self.PAD_B) * 0.75,
+                            self.height - self.PAD_B);
 
         if (self.score_axis) {
-            self.score_axis.attr("path", d);
+            self.score_axis.setAttribute("d", d);
         } else {
-            self.score_axis = self.paper.path(d).attr(
-                {"fill": "none", "stroke": "#b8b8b8", "stroke-width": 3, "stroke-linecap": "round"});
+            self.score_axis = self.element(self.svg, "path", {
+                "d": d, "fill": "none", "stroke": "#b8b8b8", "stroke-width": 3, "stroke-linecap": "round"});
         }
     };
 
 
     self.update_rank_axis = function () {
-        var d = Raphael.format("M {1},{3} L {1},{4} M {0},{3} L {2},{3} M {0},{4} L {2},{4}",
-                               self.width - self.PAD_R - 4,
-                               self.width - self.PAD_R,
-                               self.width - self.PAD_R + 4,
-                               self.PAD_T,
-                               self.height - self.PAD_B);
+        var d = self.format("M {1},{3} L {1},{4} M {0},{3} L {2},{3} M {0},{4} L {2},{4}",
+                            self.width - self.PAD_R - 4,
+                            self.width - self.PAD_R,
+                            self.width - self.PAD_R + 4,
+                            self.PAD_T,
+                            self.height - self.PAD_B);
 
         var ranks = [
             { color: "#ffd700", ratio: 1/12 },
@@ -139,27 +204,30 @@ var Overview = new function () {
             { color: "#cd7f32", ratio: 3/12 },
             { color: "#000000", ratio: 6/12 }
         ];
-        var stops = [];
-        var base = 0;
-        for (var i = 0; i < ranks.length; i++) {
-            stops.push(ranks[i].color + ":" + (base + (ranks[i].ratio / 3)) * 100);
-            stops.push(ranks[i].color + ":" + (base + (ranks[i].ratio / 3 * 2)) * 100);
-            base += ranks[i].ratio;
-        }
-        stops = stops.join("-");
-
         if (self.rank_axis) {
-            self.rank_axis.attr("path", d);
+            self.rank_axis.setAttribute("d", d);
         } else {
-            // Since raphael does not support gradients for stroke, we set the fill attr to it,
-            // then move the value to stroke.
-            self.rank_axis = self.paper.path(d).attr({
-                "fill": "270-" + stops,
-                "stroke-width": 3,
-                "stroke-linecap": "round"
-            });
-            self.rank_axis.node.setAttribute("stroke", self.rank_axis.node.getAttribute("fill"));
-            self.rank_axis.node.setAttribute("fill", "none");
+            var stops = [];
+            var base = 0;
+            for (var i = 0; i < ranks.length; i++) {
+                stops.push([(base + (ranks[i].ratio / 3)) * 100, ranks[i].color]);
+                stops.push([(base + (ranks[i].ratio / 3 * 2)) * 100, ranks[i].color]);
+                base += ranks[i].ratio;
+            }
+            self.create_gradient("Overview_rank_stroke", 0, 1, stops);
+            self.rank_axis = self.element(self.svg, "path", {
+                "d": d, "fill": "none", "stroke": "url(#Overview_rank_stroke)",
+                "stroke-width": 3, "stroke-linecap": "round"});
+        }
+    };
+
+
+    // A gradient from the top left corner towards (x2, y2), as fractions of
+    // the box of the painted element. stops is a list of [percent, color].
+    self.create_gradient = function (id, x2, y2, stops) {
+        var gradient = self.element(self.svg, "linearGradient", {"id": id, "x1": 0, "y1": 0, "x2": x2, "y2": y2});
+        for (var i = 0; i < stops.length; i++) {
+            self.element(gradient, "stop", {"offset": stops[i][0] + "%", "stop-color": stops[i][1]});
         }
     };
 
@@ -192,19 +260,29 @@ var Overview = new function () {
         // - d(max_users) = 3/4 * width (excluding padding);
 
         var max_users = DataStore.user_count;
-        var a = (3/4 * (self.width - self.PAD_R - self.PAD_L) - 3/2 * max_users) / (max_users * max_users);
+        // With no users every count is zero, and a would divide by zero.
+        var a = max_users ? (3/4 * (self.width - self.PAD_R - self.PAD_L) - 3/2 * max_users) / (max_users * max_users) : 0;
         var b = 3/2;
         var c = 0;
 
-        var s_path = "";
+        var points = [];
         for (var i = 0; i <= self.SCORE_STEPS + 1; i += 1) {
             var x = self.PAD_L + a * self.scores[i] * self.scores[i] + b * self.scores[i] + c;
             var y = self.height - self.PAD_B - i * (self.height - self.PAD_T - self.PAD_B) / (self.SCORE_STEPS + 1);
-            if (i == 0) {
-                s_path += Raphael.format("M {0},{1} R", x, y);
-            } else {
-                s_path += Raphael.format(" {0},{1}", x, y);
-            }
+            points.push({"x": x, "y": y});
+        }
+
+        // A Catmull-Rom spline through the points, as cubic Bezier segments.
+        var s_path = self.format("M {0},{1}", points[0].x, points[0].y);
+        for (i = 1; i < points.length; i += 1) {
+            var p0 = points[Math.max(i - 2, 0)];
+            var p1 = points[i - 1];
+            var p2 = points[i];
+            var p3 = points[Math.min(i + 1, points.length - 1)];
+            s_path += self.format(" C {0},{1} {2},{3} {4},{5}",
+                                  (-p0.x + 6 * p1.x + p2.x) / 6, (-p0.y + 6 * p1.y + p2.y) / 6,
+                                  (p1.x + 6 * p2.x - p3.x) / 6, (p1.y + 6 * p2.y - p3.y) / 6,
+                                  p2.x, p2.y);
         }
 
         return s_path;
@@ -226,21 +304,28 @@ var Overview = new function () {
     };
 
 
+    // The area between the histogram and the score axis.
+    self.make_path_for_score_back = function (s_path) {
+        return s_path + self.format(" L {0},{1} L {0},{2} Z", self.PAD_L, self.PAD_T, self.height - self.PAD_B);
+    };
+
+
     self.create_score_chart = function () {
         self.recompute();
         var s_path = self.make_path_for_score_chart();
-        self.score_line = self.paper.path(s_path).attr({"fill": "none", "stroke": "#cccccc", "stroke-width": 2, "stroke-linecap": "round"});
-        s_path += Raphael.format(" L {0},{1} {0},{2} Z", self.PAD_L, self.PAD_T, self.height - self.PAD_B);
-        self.score_back = self.paper.path(s_path).attr({"fill": "0-#E4E4E4-#DADADB", "stroke": "none"});
-        self.score_back.toBack();
+        self.create_gradient("Overview_score_fill", 1, 0, [[0, "#E4E4E4"], [100, "#DADADB"]]);
+        // The area goes first, under the line.
+        self.score_back = self.element(self.svg, "path", {
+            "d": self.make_path_for_score_back(s_path), "fill": "url(#Overview_score_fill)"});
+        self.score_line = self.element(self.svg, "path", {
+            "d": s_path, "fill": "none", "stroke": "#cccccc", "stroke-width": 2, "stroke-linecap": "round"});
     };
 
 
     self.update_score_chart = function (t) {
         var s_path = self.make_path_for_score_chart();
-        self.score_line.animate({'path': s_path}, t);
-        s_path += Raphael.format(" L {0},{1} {0},{2} Z", self.PAD_L, self.PAD_T, self.height - self.PAD_B);
-        self.score_back.animate({'path': s_path}, t);
+        self.animate(self.score_line, "d", s_path, t);
+        self.animate(self.score_back, "d", self.make_path_for_score_back(s_path), t);
     };
 
 
@@ -301,24 +386,22 @@ var Overview = new function () {
         // TODO Most of these values are constants, no need to recompute
         // everything again every time.
 
-        return Raphael.format("M {0},{5} C {1},{5} {1},{6} {2},{6} H {3} L {4},{7} {3},{8} H {2} C {1},{8} {1},{9} {0},{9} A {10},{10} 0 0,1 {0},{5} Z",
-                              self.PAD_L,
-                              (self.PAD_L + self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - self.MARKER_LABEL_WIDTH) / 2,
-                              self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - self.MARKER_LABEL_WIDTH,
-                              self.width - self.PAD_R - self.MARKER_ARROW_WIDTH,
-                              self.width - self.PAD_R,
-                              s_h - self.MARKER_RADIUS,
-                              u_h - (self.MARKER_LABEL_HEIGHT - self.MARKER_STROKE_WIDTH) / 2,
-                              r_h,
-                              u_h + (self.MARKER_LABEL_HEIGHT - self.MARKER_STROKE_WIDTH) / 2,
-                              s_h + self.MARKER_RADIUS,
-                              self.MARKER_RADIUS);
+        return self.format("M {0},{5} C {1},{5} {1},{6} {2},{6} H {3} L {4},{7} L {3},{8} H {2} C {1},{8} {1},{9} {0},{9} A {10},{10} 0 0,1 {0},{5} Z",
+                           self.PAD_L,
+                           (self.PAD_L + self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - self.MARKER_LABEL_WIDTH) / 2,
+                           self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - self.MARKER_LABEL_WIDTH,
+                           self.width - self.PAD_R - self.MARKER_ARROW_WIDTH,
+                           self.width - self.PAD_R,
+                           s_h - self.MARKER_RADIUS,
+                           u_h - (self.MARKER_LABEL_HEIGHT - self.MARKER_STROKE_WIDTH) / 2,
+                           r_h,
+                           u_h + (self.MARKER_LABEL_HEIGHT - self.MARKER_STROKE_WIDTH) / 2,
+                           s_h + self.MARKER_RADIUS,
+                           self.MARKER_RADIUS);
     };
 
 
     self.create_marker = function (user, s_h, u_h, r_h, t) {
-        var d = self.make_path_for_marker(s_h, u_h, r_h);
-
         // Map the color_index given by DataStore to the actual color
         // (FIXME This almost duplicates some code in Ranking.css...)
         switch (user["selected"]) {
@@ -356,35 +439,26 @@ var Overview = new function () {
                 break;
         }
 
-        self.paper.setStart();
-        self.paper.path(d).attr({
+        var marker = self.element(self.svg, "g", {"cursor": "pointer", "opacity": 0});
+        self.element(marker, "path", {
             "fill": color_b,
             "stroke": color_a,
             "stroke-width": self.MARKER_STROKE_WIDTH,
             "stroke-linejoin": "round"});
-        // Place the text inside the label, with a padding-right equal to its
-        // padding-top and padding-bottom.
-        var t_x = self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - (self.MARKER_LABEL_HEIGHT - 12) / 2;
-        self.paper.text(t_x, u_h, self.transform_key(user)).attr({
+        self.element(marker, "text", {
             "fill": "#ffffff",
-            "stroke": "none",
             "font-family": "sans-serif",
             "font-size": "12px",
-            "text-anchor": "end"});
-        var set = self.paper.setFinish();
-        set.attr({"cursor": "pointer",
-                  "opacity": 0});
+            "text-anchor": "end",
+            "dominant-baseline": "central"}).textContent = self.transform_key(user);
 
-        set.click(function () {
+        marker.addEventListener("click", function () {
             Scoreboard.scroll_into_view(user["key"]);
         });
 
-        user["markers"] = set;
-
-        user["marker_c_anim"] = Raphael.animation({"opacity": 1}, t, function () {
-            delete user["marker_c_anim"];
-        });
-        set.animate(user["marker_c_anim"]);
+        user["markers"] = marker;
+        self.update_marker(user, s_h, u_h, r_h, 0);
+        self.animate(marker, "opacity", 1, t);
     };
 
     self.transform_key = function(user) {
@@ -405,37 +479,34 @@ var Overview = new function () {
 
 
     self.update_marker = function (user, s_h, u_h, r_h, t) {
-        var d = self.make_path_for_marker(s_h, u_h, r_h);
+        var marker = user["markers"];
 
-        // If the duration of the animation is 0 or if the element has just
-        // been created (i.e. its creation animation hasn't finished yet) then
-        // just set the new path and position. Else, animate them.
-        if (t && !user["marker_c_anim"]) {
-            user["markers"].stop();
-            user["marker_u_anim"] = Raphael.animation({"path": d, "y": u_h}, t, function () {
-                delete user["marker_u_anim"];
-            });
-            user["markers"].animate(user["marker_u_anim"]);
-        } else {
-            user["markers"].attr({"path": d, "y": u_h});
+        // A marker that is still fading in moves at once.
+        if (marker.tweens && marker.tweens.opacity) {
+            t = 0;
         }
+
+        // Place the text inside the label, with a padding-right equal to its
+        // padding-top and padding-bottom.
+        var t_x = self.width - self.PAD_R - self.MARKER_ARROW_WIDTH - (self.MARKER_LABEL_HEIGHT - 12) / 2;
+        marker.lastChild.setAttribute("x", t_x);
+
+        self.animate(marker.firstChild, "d", self.make_path_for_marker(s_h, u_h, r_h), t);
+        self.animate(marker.lastChild, "y", u_h, t);
     };
 
 
     self.delete_marker = function (user, t) {
-        var markers = user["markers"];
+        var marker = user["markers"];
         delete user["markers"];
 
-        // If an update animation is running, we stop and delete it
-        if (user["marker_u_anim"]) {
-            markers.stop();
-            delete user["marker_u_anim"];
-        }
+        // A marker on its way out stops moving.
+        self.stop(marker.firstChild, "d");
+        self.stop(marker.lastChild, "y");
 
-        var anim = Raphael.animation({"opacity": 0}, t, function () {
-            markers.remove();
+        self.animate(marker, "opacity", 0, t, function () {
+            marker.remove();
         });
-        markers.animate(anim);
 
         self.user_list.splice($.inArray(user, self.user_list), 1);
         self.update_markers(t);

@@ -78,7 +78,6 @@ export default defineConfig([
         "HistoryStore",               // HistoryStore.js
         "I18n",                       // i18n.js
         "Overview",                   // Overview.js
-        "Raphael",                    // lib/raphael.js
         "Scoreboard",                 // Scoreboard.js
         "TeamSearch",                 // TeamSearch.js
         "TimeView", "format_time",    // TimeView.js
