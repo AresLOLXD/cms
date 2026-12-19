@@ -221,10 +221,23 @@ class TestCwsContrast(unittest.TestCase):
     def test_the_details_link_passes_on_a_striped_row(self):
         # Scenario: Contrast in every theme (CWS)
         css = CWS_CSS.read_text(encoding="utf-8")
-        self.assertRegex(
-            css, r"(?m)^td\.status button\.details \{\s*"
-            r"color: var\(--details-link\);\s*\}")
+        rule = re.search(r"(?m)^td\.status button\.details \{([^}]*)\}",
+                         css).group(1)
+        self.assertEqual(
+            dict(re.findall(r"([\w-]+):\s*([^;]+);", rule)),
+            {"--bs-btn-%scolor" % state: "var(--details-link)"
+             for state in ("", "hover-", "active-")})
         bootstrap = CWS_BOOTSTRAP.read_text(encoding="utf-8")
+        # Bootstrap takes the text color of every state of a button from
+        # those three: a "color" of our own loses to its state rules.
+        for selector, variable in (
+                (".btn:hover{", "hover-color"),
+                (".btn:focus-visible{", "hover-color"),
+                (".btn-link:hover{", "hover-color"),
+                (".btn-link:focus-visible{", "color"),
+                (":not(.btn-check)+.btn:active{", "active-color")):
+            self.assertIn(selector + "color:var(--bs-btn-%s)" % variable,
+                          bootstrap)
         alpha = float(re.search(
             r"\.table\{[^}]*--bs-table-striped-bg:"
             r"rgba\(var\(--bs-emphasis-color-rgb\), ([\d.]+)\)",

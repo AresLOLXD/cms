@@ -87,8 +87,13 @@ td.status .details {
     margin-left: 0.5rem;
 }
 
+/* Bootstrap takes the color of each state from these; its state rules outweigh
+   a "color" of ours. */
+
 td.status button.details {
-    color: var(--details-link);
+    --bs-btn-color: var(--details-link);
+    --bs-btn-hover-color: var(--details-link);
+    --bs-btn-active-color: var(--details-link);
 }
 
 /** Announcements, questions, answers and messages **/

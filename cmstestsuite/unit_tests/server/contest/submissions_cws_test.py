@@ -320,8 +320,9 @@ class TestScores(unittest.TestCase):
         self.assertEqual(rules["td.status .details"],
                          {"margin-left": "0.5rem"})
         # a button, not the link it was, with the color that was the link's
-        self.assertEqual(rules["td.status button.details"],
-                         {"color": "var(--details-link)"})
+        self.assertEqual(rules["td.status button.details"], {
+            "--bs-btn-%scolor" % state: "var(--details-link)"
+            for state in ("", "hover-", "active-")})
 
     def test_a_polled_row_uses_the_markup_of_the_server(self):
         # Scenario: A submission that is still being judged
