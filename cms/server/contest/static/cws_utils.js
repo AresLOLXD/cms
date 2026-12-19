@@ -30,7 +30,7 @@ CMS.CWSUtils = function(url_root, contest_root, contest_name, timestamp, timezon
     this.url = CMS.CWSUtils.create_url_builder(url_root);
     this.contest_url = CMS.CWSUtils.create_url_builder(contest_root);
     this.contest_name = contest_name;
-    this.last_notification = localStorage.getItem(this.contest_name + "_last_notification");
+    this.last_notification = this.storage_get("last_notification");
     if (this.last_notification !== null) {
         this.last_notification = parseFloat(this.last_notification);
     }
@@ -42,12 +42,32 @@ CMS.CWSUtils = function(url_root, contest_root, contest_name, timestamp, timezon
     this.phase = phase;
     this.remaining_div = null;
     this.notifications_timer = null;
-    this.unread_count = localStorage.getItem(this.contest_name + "_unread_count");
+    this.unread_count = this.storage_get("unread_count");
     this.unread_count = this.unread_count !== null ? parseInt(this.unread_count) : 0;
 
     // Ask permission for desktop notifications
     if ("Notification" in window) {
         Notification.requestPermission();
+    }
+};
+
+
+// The browser may block local storage, and then even naming it throws: the
+// page goes on and remembers nothing.
+CMS.CWSUtils.prototype.storage_get = function(key) {
+    try {
+        return localStorage.getItem(this.contest_name + "_" + key);
+    } catch {
+        return null;
+    }
+};
+
+
+CMS.CWSUtils.prototype.storage_set = function(key, value) {
+    try {
+        localStorage.setItem(this.contest_name + "_" + key, value);
+    } catch {
+        // Blocked or full: nothing to do.
     }
 };
 
@@ -165,7 +185,7 @@ CMS.CWSUtils.prototype.update_unread_count = function(delta, value) {
     if (value !== undefined) {
         this.unread_count = value;
     }
-    localStorage.setItem(this.contest_name + "_unread_count", this.unread_count.toString());
+    this.storage_set("unread_count", this.unread_count);
     $("#unread_count").text(
         $("#translation_unread").text().replace("%d", this.unread_count));
     $("#unread_count").toggleClass("no_unread", this.unread_count === 0);
@@ -175,7 +195,7 @@ CMS.CWSUtils.prototype.update_unread_count = function(delta, value) {
 CMS.CWSUtils.prototype.update_last_notification = function(timestamp) {
     if (this.last_notification === null || timestamp > this.last_notification) {
         this.last_notification = timestamp;
-        localStorage.setItem(this.contest_name + "_last_notification", this.last_notification.toString());
+        this.storage_set("last_notification", this.last_notification);
     }
 };
 

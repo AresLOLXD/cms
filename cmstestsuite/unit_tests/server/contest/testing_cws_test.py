@@ -22,18 +22,22 @@ and run the script of the page under node against a stub of jQuery.
 
 """
 
+import inspect
 import re
 import shutil
 import unittest
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from cms.db import UserTestResult
 from cms.locale import DEFAULT_TRANSLATION
+from cms.server.contest.handlers.taskusertest import UserTestStatusHandler
+from cmstestsuite.unit_tests.server.admin.aws_catalog import CMS_SPANISH
 from cmstestsuite.unit_tests.server.contest.controls_menu_cws_test import \
     XSRF, logged_in_page
 from cmstestsuite.unit_tests.server.contest.submissions_cws_test import \
-    CPP, assert_dialog, run_page_script
+    CPP, RESET, RESET_CALLS, assert_dialog, run_page_script
 
 
 def make_task(task_id: int, name: str, submission_format: list[str],
@@ -60,12 +64,14 @@ def make_user_test(task: SimpleNamespace, age: int, status: int,
 
 def render_testing_page(tasks: list[SimpleNamespace] | None = None,
                  default: int = 0,
-                 statuses: tuple[tuple[int, str | None], ...] = ()) -> str:
+                 statuses: tuple[tuple[int, str | None], ...] = (),
+                 **params) -> str:
     """Render the testing page.
 
     statuses: the (status, output) of the tests of every task, newest first.
 
     """
+    params.setdefault("translation", DEFAULT_TRANSLATION)
     if tasks is None:
         tasks = [make_task(1, "sum", ["sum.%l"]),
                  make_task(2, "codec", ["encoder.%l", "decoder.%l"])]
@@ -74,14 +80,14 @@ def render_testing_page(tasks: list[SimpleNamespace] | None = None,
         contest=SimpleNamespace(description="Contest", name="c",
                                 languages=[], tasks=tasks,
                                 allow_registration=False),
-        translation=DEFAULT_TRANSLATION, default_task=tasks[default],
+        default_task=tasks[default],
         user_tests={task.id: [make_user_test(task, age, status, output)
                               for age, (status, output)
                               in enumerate(statuses)]
                     for task in tasks},
         user_tests_left={task.id: 3 for task in tasks},
         contest_url=lambda *parts: "/c/" + "/".join(map(str, parts)),
-        testing_enabled=True, page="test_interface")
+        testing_enabled=True, page="test_interface", **params)
 
 
 def tabs(html: str) -> list[tuple[str, str, str]]:
@@ -150,19 +156,21 @@ class TestForms(unittest.TestCase):
             r'action="/c/tasks/zip/test" method="POST">(.*?)</form>', html)
 
         self.assertEqual(len(forms), 2)
-        for field_id, name in (("input0", "a.txt"), ("input1", "b.txt"),
-                               ("input_file", "input")):
+        for field_id, name in (("input1_0", "a.txt"), ("input1_1", "b.txt"),
+                               ("input_file_1", "input")):
             self.assertRegex(
                 forms[0], r'<label class="form-label[^"]*" for="%s">'
                 % field_id)
             self.assertRegex(
                 forms[0], r'<input type="file" class="form-control"\s+'
                 r'id="%s" name="%s"' % (field_id, name))
-        self.assertIn(".not('#input_file')", forms[0])
+        # the test input does not filter the languages
+        self.assertIn(".not('[name=input]')", forms[0])
         self.assertRegex(forms[0],
-                         r'<select class="form-select" name="language">')
+                         r'<select class="form-select" name="language"\s+'
+                         r'aria-label="Programming language">')
         self.assertRegex(forms[1], r'<input type="file" '
-                         r'class="form-control" id="input_zip" '
+                         r'class="form-control" id="input_zip_1" '
                          r'name="submission"')
         for form in forms:
             self.assertIn(XSRF, form)
@@ -170,6 +178,33 @@ class TestForms(unittest.TestCase):
                           form)
             self.assertIn('<button type="reset" class="btn btn-secondary">',
                           form)
+
+
+    def test_the_language_list_is_named_in_the_language_of_the_page(self):
+        # Scenario: Choosing a language
+        html = render_testing_page(translation=CMS_SPANISH,
+                                   gettext=CMS_SPANISH.gettext)
+
+        self.assertEqual(
+            html.count('aria-label="Lenguaje de programación"'), 2)
+
+    def test_each_label_points_to_the_field_of_its_own_task(self):
+        # Requirement: The testing page shows one task at a time (a label of
+        # a tab must not reach a field of another tab)
+        html = render_testing_page(
+            [make_task(1, "zip", ["a.txt", "b.txt"]),
+             make_task(2, "other", ["c.txt", "d.txt"]),
+             make_task(3, "sum", ["sum.%l"])])
+
+        ids = re.findall(r'\sid="([^"]*)"', html)
+        self.assertEqual(sorted(ids), sorted(set(ids)))
+        forms = re.findall(r'(?s)<form [^>]*/test" method="POST">(.*?)</form>',
+                           html)
+        self.assertEqual(len(forms), 5)
+        for form in forms:
+            self.assertEqual(
+                re.findall(r'<label [^>]*for="([^"]*)"', form),
+                re.findall(r'<input type="file"[^>]*?\sid="([^"]*)"', form))
 
 
 class TestList(unittest.TestCase):
@@ -235,6 +270,59 @@ class TestList(unittest.TestCase):
 
 
 class TestDetails(unittest.TestCase):
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_reset_enables_every_language_again(self):
+        # Requirement: the forms keep their actions, fields and inputs (after
+        # Reset the list of languages is as on a fresh page)
+        self.assertEqual(
+            run_page_script(render_testing_page(), [RESET])[0],
+            RESET_CALLS)
+
+    def test_the_details_of_a_test_are_buttons(self):
+        # Scenario: Details with the keyboard
+        html = render_testing_page(
+            [make_task(1, "sum", ["sum.%l"])],
+            statuses=((UserTestResult.COMPILATION_FAILED, None),
+                      (UserTestResult.EVALUATED, None)))
+        rows = re.search(r'(?s)<table class="user_test_list.*?<tbody>(.*?)'
+                         r'</tbody>', html).group(1)
+
+        self.assertEqual(len(re.findall(
+            r'<button type="button" class="details btn btn-link p-0">\s*'
+            r'details\s*</button>', rows)), 2)
+        self.assertNotIn('<a class="details', rows)
+
+    def test_a_polled_test_gets_the_same_button(self):
+        # Scenario: Details with the keyboard
+        for status, text in (
+                (UserTestResult.COMPILATION_FAILED, "Compilation failed"),
+                (UserTestResult.EVALUATED, "Executed")):
+            handler = MagicMock()
+            handler.r_params = {"testing_enabled": True}
+            handler._ = lambda message: message
+            result = handler.get_user_test.return_value.get_result
+            result.return_value.get_status.return_value = status
+            result.return_value.execution_time = None
+            result.return_value.execution_memory = None
+
+            inspect.unwrap(UserTestStatusHandler.get)(handler, "sum", "1")
+
+            self.assertEqual(
+                handler.write.call_args.args[0]["status_text"],
+                '%s <button type="button" class="details btn btn-link p-0">'
+                'details</button>' % text)
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_the_focus_returns_to_the_details_of_the_test(self):
+        # Scenario: Details with the keyboard
+        click = "document.on(click,.user_test_list tbody tr td.status " \
+            ".details)"
+        closed = run_page_script(render_testing_page(), [
+            [click, "link", {}],
+            ["#user_test_detail.one(hidden.bs.modal)", "modal", {}]])[1]
+
+        self.assertEqual(closed, ["link.trigger(focus)"])
 
     def test_the_test_details_dialog(self):
         # Scenario: Opening user test details

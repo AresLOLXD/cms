@@ -80,15 +80,20 @@ body {
     color: inherit;
 }
 
-/*** "details" links of the submission and user test lists: apart from the
+/*** "details" buttons of the submission and user test lists: apart from the
    status text, and in a color that is readable on striped rows too. */
 
 td.status .details {
     margin-left: 0.5rem;
 }
 
-td.status a.details {
-    color: var(--details-link);
+/* Bootstrap takes the color of each state from these; its state rules outweigh
+   a "color" of ours. */
+
+td.status button.details {
+    --bs-btn-color: var(--details-link);
+    --bs-btn-hover-color: var(--details-link);
+    --bs-btn-active-color: var(--details-link);
 }
 
 /** Announcements, questions, answers and messages **/
@@ -161,8 +166,9 @@ td.status a.details {
     display: none;
 }
 
-/*** Notices added by the script: above the fixed navbar (1030) and below a
-   dialog (1050). contest.html places the area below the navbar. */
+/*** Notices added by the script: just below the layer of the fixed navbar
+   (1030), so that its open corner menu covers them. contest.html places the
+   area below the navbar. */
 
 .notifications {
     position: fixed;
@@ -170,7 +176,7 @@ td.status a.details {
     right: 0;
     max-height: 100%;
     overflow-y: auto;
-    z-index: 1040;
+    z-index: 1029;
 }
 
 .notifications .notification {
@@ -185,12 +191,6 @@ td.status a.details {
 .submission_list .dropdown-menu,
 .user_test_list .dropdown-menu {
     z-index: 1042;
-}
-
-/* The open corner menu hangs from the navbar over the notices. */
-
-#navigation_bar:has(.controls_menu[open]) {
-    z-index: 1045;
 }
 
 /*** Task score */
@@ -338,6 +338,7 @@ td.status a.details {
 
 #submission_detail .subtask-head::before {
     content: "";
+    flex-shrink: 0;
     width: 0.5em;
     height: 0.5em;
     margin: 0 0.75em 0 0.25em;

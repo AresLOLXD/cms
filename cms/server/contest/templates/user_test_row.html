@@ -10,12 +10,12 @@
         {% trans %}Compiling...{% endtrans %}
 {% elif status == UserTestResult.COMPILATION_FAILED %}
         {% trans %}Compilation failed{% endtrans %}
-        <a class="details">{% trans %}details{% endtrans %}</a>
+        <button type="button" class="details btn btn-link p-0">{% trans %}details{% endtrans %}</button>
 {% elif status == UserTestResult.EVALUATING %}
         {% trans %}Executing...{% endtrans %}
 {% elif status == UserTestResult.EVALUATED %}
         {% trans %}Executed{% endtrans %}
-        <a class="details">{% trans %}details{% endtrans %}</a>
+        <button type="button" class="details btn btn-link p-0">{% trans %}details{% endtrans %}</button>
 {% endif %}
     </td>
 {% if tr is undefined or tr.execution_time is none %}

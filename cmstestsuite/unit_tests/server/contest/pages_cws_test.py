@@ -122,8 +122,8 @@ class TestNoticeArea(unittest.TestCase):
 
     def test_an_open_download_menu_is_above_the_notices(self):
         # Scenario: A submission with several files
-        # (a notice over the open menu takes the click meant for a file; the
-        # corner menu and a dialog stay above the download menu)
+        # (a notice over the open menu takes the click meant for a file; a
+        # dialog stays above the download menu)
         bootstrap = CWS_STATIC.joinpath("css", "bootstrap.min.css") \
             .read_text(encoding="utf-8")
         backdrop = int(re.search(
@@ -132,13 +132,10 @@ class TestNoticeArea(unittest.TestCase):
                  in css_rules(CWS_CSS.read_text(encoding="utf-8"))
                  for selector in selectors}
         notices = int(rules[".notifications"]["z-index"])
-        corner = int(
-            rules["#navigation_bar:has(.controls_menu[open])"]["z-index"])
 
         for table in ("submission_list", "user_test_list"):
             menu = int(rules[".%s .dropdown-menu" % table]["z-index"])
             self.assertGreater(menu, notices)
-            self.assertLess(menu, corner)
             self.assertLess(menu, backdrop)
 
     def test_the_close_label_is_translated(self):
@@ -153,27 +150,26 @@ class TestNoticeArea(unittest.TestCase):
 
     def test_the_notices_are_not_hidden_behind_the_navbar(self):
         # Scenario: A notice added while the page is open
-        # (its close button must be reachable: above the navbar's layer and
-        # below it on the screen, and under a dialog)
+        # (its close button must be reachable: below the navbar on the screen
+        # and above the page; under the navbar's layer, so that the open
+        # corner menu covers the notices and not the other way round, without
+        # a selector such as :has that some browsers lack)
         bootstrap = CWS_STATIC.joinpath("css", "bootstrap.min.css") \
             .read_text(encoding="utf-8")
         navbar = int(re.search(
             r"\.fixed-top\{[^}]*z-index:(\d+)", bootstrap).group(1))
-        backdrop = int(re.search(
-            r"--bs-backdrop-zindex:(\d+)", bootstrap).group(1))
+        sticky = int(re.search(
+            r"\.sticky-top\{[^}]*z-index:(\d+)", bootstrap).group(1))
+        css = CWS_CSS.read_text(encoding="utf-8")
         rules = {selector: declarations for selectors, declarations
-                 in css_rules(CWS_CSS.read_text(encoding="utf-8"))
-                 for selector in selectors}
+                 in css_rules(css) for selector in selectors}
         area = rules[".notifications"]
 
-        self.assertGreater(int(area["z-index"]), navbar)
-        self.assertLess(int(area["z-index"]), backdrop)
+        self.assertLess(int(area["z-index"]), navbar)
+        self.assertGreater(int(area["z-index"]), sticky)
+        self.assertNotIn(":has(", css)
         # more notices than fit on the screen can all be reached
         self.assertEqual(area["overflow-y"], "auto")
-        # the open corner menu of the navbar is not covered by the notices
-        menu = rules["#navigation_bar:has(.controls_menu[open])"]
-        self.assertGreater(int(menu["z-index"]), int(area["z-index"]))
-        self.assertLess(int(menu["z-index"]), backdrop)
         script = logged_in_page()
         script = script[:script.index("</head>")]
         self.assertIn(

@@ -154,19 +154,19 @@ submissions_download_allowed (bool): whether to allow users to download
     <td class="status">
 {% if status == SubmissionResult.COMPILING %}
         {% trans %}Compiling...{% endtrans %}
-      <img class="details float-end" src="{{ static_url("static", "loading.gif") }}" />
+      <button type="button" class="details float-end btn btn-link p-0" aria-label="{% trans %}details{% endtrans %}"><img alt="" src="{{ static_url("static", "loading.gif") }}" /></button>
 {% elif status == SubmissionResult.COMPILATION_FAILED %}
         {% trans %}Compilation failed{% endtrans %}
-        <a class="details float-end">{% trans %}details{% endtrans %}</a>
+        <button type="button" class="details float-end btn btn-link p-0">{% trans %}details{% endtrans %}</button>
 {% elif status == SubmissionResult.EVALUATING %}
         {% trans %}Evaluating...{% endtrans %}
-      <img class="details float-end" src="{{ static_url("static", "loading.gif") }}" />
+      <button type="button" class="details float-end btn btn-link p-0" aria-label="{% trans %}details{% endtrans %}"><img alt="" src="{{ static_url("static", "loading.gif") }}" /></button>
 {% elif status == SubmissionResult.SCORING %}
         {% trans %}Scoring...{% endtrans %}
-      <img class="details float-end" src="{{ static_url("static", "loading.gif") }}" />
+      <button type="button" class="details float-end btn btn-link p-0" aria-label="{% trans %}details{% endtrans %}"><img alt="" src="{{ static_url("static", "loading.gif") }}" /></button>
 {% elif status == SubmissionResult.SCORED %}
         {% trans %}Evaluated{% endtrans %}
-        <a class="details float-end">{% trans %}details{% endtrans %}</a>
+        <button type="button" class="details float-end btn btn-link p-0">{% trans %}details{% endtrans %}</button>
 {% endif %}
     </td>
 {% if score_type is defined and score_type.max_public_score > 0 %}

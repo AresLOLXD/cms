@@ -187,16 +187,19 @@ class UserTestStatusHandler(ContestHandler):
         else:
             data["status"] = ur.get_status()
 
+        # The same button as in user_test_row.html.
+        details = ('<button type="button" class="details btn btn-link p-0">'
+                   '%s</button>' % self._("details"))
         if data["status"] == UserTestResult.COMPILING:
             data["status_text"] = self._("Compiling...")
         elif data["status"] == UserTestResult.COMPILATION_FAILED:
-            data["status_text"] = "%s <a class=\"details\">%s</a>" % (
-                self._("Compilation failed"), self._("details"))
+            data["status_text"] = "%s %s" % (
+                self._("Compilation failed"), details)
         elif data["status"] == UserTestResult.EVALUATING:
             data["status_text"] = self._("Executing...")
         elif data["status"] == UserTestResult.EVALUATED:
-            data["status_text"] = "%s <a class=\"details\">%s</a>" % (
-                self._("Executed"), self._("details"))
+            data["status_text"] = "%s %s" % (
+                self._("Executed"), details)
 
             if ur.execution_time is not None:
                 data["execution_time"] = \
