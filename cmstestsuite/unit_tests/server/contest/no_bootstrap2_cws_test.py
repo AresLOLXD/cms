@@ -37,7 +37,7 @@ OLD_CLASS = re.compile(
     r"|form-horizontal|input-xlarge|help-block|hero-unit|well|nav-list"
     r"|nav-header|navbar-inner|navbar-fixed-top|brand|pull-right|pull-left"
     r"|btn-large|alert-error|alert-block|label-warning|caret|page-header"
-    r"|icon-[\w-]*|hide")
+    r"|icon-[\w-]*|hide|hidden|close|muted|badge-[\w-]*|offset\d+")
 
 OLD_ATTRIBUTE = re.compile(r"\bdata-(?:toggle|dismiss)=")
 
@@ -91,7 +91,11 @@ class NoBootstrap2Test(unittest.TestCase):
                  ["well", "hide"]),
                 ('x.addClass("alert alert-error");', ["alert-error"]),
                 ("$('<div class=\"hero-unit\">')", ["hero-unit"]),
-                ('"<i class=\\"caret\\"></i>"', ["caret"])]:
+                ('"<i class=\\"caret\\"></i>"', ["caret"]),
+                ('<p class="muted hidden"><a class="close">',
+                 ["muted", "hidden", "close"]),
+                ('<span class="badge badge-important offset2">',
+                 ["badge-important", "offset2"])]:
             with self.subTest(text=text):
                 self.assertEqual(bootstrap2_markup(text), expected)
         self.assertEqual(
@@ -102,6 +106,10 @@ class NoBootstrap2Test(unittest.TestCase):
             '<div class="controls_panel navbar-brand">x.hide();'), [])
         self.assertEqual(bootstrap2_markup(
             "/* .well */ .controls_panel {}", is_css=True), [])
+        # Bootstrap 5 names that only contain an old one
+        self.assertEqual(bootstrap2_markup(
+            '<div class="btn-close offset-md-2 overflow-hidden visually-hidden '
+            'badge text-muted">'), [])
 
 
 if __name__ == "__main__":

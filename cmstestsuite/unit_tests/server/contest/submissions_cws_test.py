@@ -493,6 +493,8 @@ class TestDetailsDialog(unittest.TestCase):
         self.assertEqual(closed["border-color"], "currentColor")
         self.assertEqual(closed["border-width"].split()[2:], ["0", "0"])
         self.assertEqual(closed["transform"], "rotate(45deg)")
+        # a long heading does not squeeze the arrow on a narrow screen
+        self.assertEqual(closed["flex-shrink"], "0")
         self.assertEqual(opened, {"transform": "rotate(135deg)"})
         # a subtask without the "open" class hides its results: they all
         # start closed
