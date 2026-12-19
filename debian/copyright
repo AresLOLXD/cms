@@ -19,13 +19,6 @@ Copyright: 2026 OpenJS Foundation and other contributors, http://jquery.org/
 License: Expat
 Comment: See http://jquery.org/license
 
-Files: cmsranking/static/lib/raphael.js
-Copyright: 2008-2016 Dmitry Baranovskiy (http://raphaeljs.com)
-           2008-2016 Sencha Labs (http://sencha.com)
-           2013 Adobe Systems Incorporated. All rights reserved.
-License: Expat and Apache-2.0
-Comment: See https://dmitrybaranovskiy.github.io/raphael/license.html
-
 Files: cms/server/static/jq/jquery-4.1.0.min.js
 Copyright: 2026 OpenJS Foundation and other contributors, http://jquery.org/
 License: Expat

@@ -48,8 +48,6 @@ VENDORED = {
         ("4.6.2", "MIT", "Chart.js v4.6.2"),
     "cms/server/admin/static/highlight.min.js":
         ("11.13.0", "BSD-3-Clause", "Highlight.js v11.13.0"),
-    "cmsranking/static/lib/raphael.js":
-        ("2.3.0", "MIT", 'e.version="2.3.0"'),
 }
 
 # Every page the three web servers can serve.
