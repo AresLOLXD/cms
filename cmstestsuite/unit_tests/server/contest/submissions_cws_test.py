@@ -424,8 +424,9 @@ class TestDetailsScript(unittest.TestCase):
             [keydown, "head", {"key": "Tab"}])[1:]
 
         self.assertIn(SUBTASK_CLICK, loaded)
-        self.assertEqual(enter, ["head.trigger(click)"])
-        self.assertEqual(space, ["head.trigger(click)"])
+        # the default is prevented first: Space would scroll the dialog
+        self.assertEqual(enter, ["preventDefault", "head.trigger(click)"])
+        self.assertEqual(space, ["preventDefault", "head.trigger(click)"])
         self.assertEqual(tab, [])
 
     def test_loaded_test_case_tables_scroll_by_themselves(self):
