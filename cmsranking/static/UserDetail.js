@@ -298,7 +298,7 @@ var UserDetail = new function () {
             for (var i in self.submissions[task_id]) {
                 var submission = self.submissions[task_id][i];
                 var rounded_extra = submission["extra"].map(x => round_to_str(parseFloat(x), DataStore.tasks[task_id]['score_precision']));
-                time = submission["time"] - DataStore.contests[DataStore.tasks[task_id]["contest"]]["begin"];
+                var time = submission["time"] - DataStore.contests[DataStore.tasks[task_id]["contest"]]["begin"];
                 time = format_time(time);
                 res += " \
         <tr> \

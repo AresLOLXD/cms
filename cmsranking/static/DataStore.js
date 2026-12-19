@@ -673,8 +673,8 @@ var DataStore = new function () {
         var equal = 1;
 
         for (var i in list) {
-            user = list[i];
-            score = user["global"];
+            var user = list[i];
+            var score = user["global"];
 
             if (score === prev_score) {
                 equal += 1;
