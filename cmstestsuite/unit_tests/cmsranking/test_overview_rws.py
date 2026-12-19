@@ -94,12 +94,15 @@ const context = {
         scroll_into_view(key) { scrolled.push(key); },
         full_name: (user) => (user.f_name + " " + user.l_name).trim(),
     },
-    round_to_str: (value, ndigits) => value.toFixed(ndigits),
     performance: { now: () => now },
     requestAnimationFrame(fn) { frames.set(++frameId, fn); return frameId; },
     cancelAnimationFrame(id) { frames.delete(id); },
 };
 vm.createContext(context);
+// The real rounding; the rest of DataStore.js needs more than these stubs.
+vm.runInContext(fs.readFileSync(
+    process.argv[1].replace(/Overview\.js$/, "DataStore.js"), "utf8",
+).match(/^function round_to_str\([\s\S]*?^}/m)[0], context);
 vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
 const Overview = context.Overview;
 
@@ -360,19 +363,19 @@ class TestOverviewChart(unittest.TestCase):
         # Scenario: The name says who and where
         buttons = run_script(users(["u12"]))["buttons"][0]
         self.assertEqual(buttons[0].get("aria-label"),
-                         "Name12 Last12, col.score 228.0, col.rank 13")
+                         "Name12 Last12, col.score 228, col.rank 13")
 
     def test_the_name_follows_a_score_change(self):
         # Scenario: The name follows a score change
         out = run_script(users(["u12"]), steps=[["score", "u12", 260]])
         self.assertEqual(out["buttons"][-1][0].get("aria-label"),
-                         "Name12 Last12, col.score 260.0, col.rank 4")
+                         "Name12 Last12, col.score 260, col.rank 4")
 
     def test_the_name_follows_a_rank_change(self):
         # Scenario: The name follows a rank change
         out = run_script(users(["u12"]), steps=[["score", "u40", 260]])
         self.assertEqual(out["buttons"][-1][0].get("aria-label"),
-                         "Name12 Last12, col.score 228.0, col.rank 14")
+                         "Name12 Last12, col.score 228, col.rank 14")
 
     def test_score_classes(self):
         cases = [(-1, 300), (0, 300), (0.5, 300), (19.99, 300), (20, 300),
