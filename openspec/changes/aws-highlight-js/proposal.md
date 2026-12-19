@@ -10,6 +10,7 @@ AWS highlights code with Prism 1.30.0, whose 1.x line only takes security fixes;
 - Pascal source, and C++ files named `.cc`, `.cxx`, `.c++` or `.C`, are highlighted.
 - The file viewer keeps line numbers and "Copy", and the diff keeps marking added and removed lines; both are drawn by the fork's own code because highlight.js has no plugin for them.
 - Inside a diff, the continuation lines of a block comment may be coloured as code.
+- Text with a run of 100 or more characters without whitespace is shown without colours (the whole file in the viewer, only that line in a diff): highlight.js would stall the page on it.
 - Colours follow the existing light and dark theme variables; slightly fewer tokens (operators, punctuation) get their own colour.
 
 ## Capabilities

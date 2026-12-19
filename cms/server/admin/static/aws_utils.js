@@ -263,6 +263,11 @@ CMS.AWSUtils.filename_to_lang = function(file_name) {
  * hljs.highlight returns it.
  */
 CMS.AWSUtils.fill_code = function(element, text, language) {
+    // shortcut: highlight.js is quadratic on a long token; such text is shown
+    // plain. Lift the cap if the library stops being so.
+    if (/\S{100}/.test(text)) {
+        language = "plaintext";
+    }
     return element.html(hljs.highlight(text, {language: language}).value);
 };
 

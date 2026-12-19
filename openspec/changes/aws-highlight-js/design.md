@@ -19,5 +19,5 @@
 
 ## Risks / Trade-offs
 
-- A crafted long line can stall the administrator's tab (regular-expression backtracking); the size limit bounds it.
+- highlight.js takes time roughly quadratic in the length of one token: 100000 characters in one identifier or number stall the administrator's tab for tens of seconds, where Prism took milliseconds, and the size limit does not bound that enough. `fill_code` shows text with a run of 100 or more characters without whitespace as plain text; with shorter runs the review measured at most 741 ms per 100 KB. An honest file with such a run (a long comment ruler or string) loses its colours too.
 - The diff colouring of multi-line comments is weaker than before.

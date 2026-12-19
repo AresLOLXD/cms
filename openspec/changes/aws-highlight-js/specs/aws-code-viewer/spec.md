@@ -19,6 +19,13 @@ The AWS file viewer SHALL highlight a file according to its extension for every 
 - **WHEN** the administrator opens a file whose extension is not known
 - **THEN** its text is shown without highlighting
 
+### Requirement: Text with a very long word is shown without highlighting
+Text that has a run of 100 or more characters without whitespace SHALL be shown without highlighting, so that opening or comparing it does not stall the page. This takes precedence over highlighting by the extension. The file viewer decides for the whole file; the diff decides line by line, without the `+`, `-` or space at its start.
+
+#### Scenario: A very long word
+- **WHEN** the administrator opens, or compares, a source file with a run of 100 or more characters without whitespace
+- **THEN** the viewer shows the whole file without colours, with its text and line numbers unchanged, and the diff leaves only that line uncoloured
+
 ### Requirement: The viewer numbers the lines and copies only the code
 The file viewer SHALL show a number for every line, and "Copy" SHALL put on the clipboard the file's text without the numbers.
 

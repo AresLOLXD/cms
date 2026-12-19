@@ -313,6 +313,23 @@ class TestFileViewer(unittest.TestCase):
             self.assertEqual(shown.count("</pre>"), 1, name)
             self.assertEqual(shown_text(element(shown, "code")), PROBE, name)
 
+    def test_a_very_long_word(self):
+        # Scenario: A very long word
+        for name, word in (("a.java", "a" * 5000), ("a.cpp", "1e" * 50),
+                           ("a.py", "=" * 100)):
+            content = "int x = 1;\r\n// %s\nint y = 2;\n" % word
+            shown = open_file(name, content)
+            code = element(shown, "code")
+
+            self.assertNotIn("<span", code, name)
+            self.assertEqual(shown_text(code),
+                             content.replace("\r\n", "\n"), name)
+            self.assertEqual(numbers(shown), ["1", "2", "3"], name)
+        # One character less is still highlighted.
+        shown = open_file("a.cpp", "int %s = 1;\n" % ("a" * 99))
+
+        self.assertIn('class="hljs-type"', element(shown, "code"))
+
     def test_a_huge_testcase_input(self):
         # Scenario: A huge testcase input
         shown = open_file("input_<b>", "1" * 100001)
@@ -343,6 +360,21 @@ class TestDiff(unittest.TestCase):
             self.assertTrue(content.startswith(
                 prefix + '<span class="hljs-keyword">return</span>'), content)
         self.assertNotIn("<span", lines[0][1])
+
+    def test_a_line_with_a_very_long_word(self):
+        # Scenario: A very long word (compared)
+        sent = ["@@ -1,3 +1,3 @@", " int a;", "-int b = %s;" % ("1" * 100),
+                "+int b = %s ;" % ("1" * 99), " int c;"]
+
+        lines = diff_lines(compare("a.cpp", "\n".join(sent)))
+
+        self.assertEqual([shown_text(content) for _, content in lines], sent)
+        self.assertEqual(
+            ['<span class="hljs-type">int</span>' in content
+             for _, content in lines],
+            [False, True, False, True, True])
+        self.assertNotIn("<span", lines[2][1])
+        self.assertEqual(lines[2][0], "diff-removed")
 
     def test_a_source_that_contains_html(self):
         # Scenario: A source that contains HTML (compared)
