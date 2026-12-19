@@ -69,7 +69,7 @@ pytest cmstestsuite/unit_tests $IGNORE_ARGS
 ### Linting
 ```bash
 pyflakes cms cmscommon cmscontrib cmsranking cmstaskenv cmstestsuite   # Python linting
-eslint cms/server/contest/static cms/server/admin/static               # JS linting
+npm ci && npm run lint                                                 # JS linting
 ```
 
 ### Database
@@ -126,7 +126,7 @@ Task types, score types, and languages are all plugins discovered via `cms/plugi
 - Use PEP 484 type annotations.
 - Docstrings use the project's custom format: imperative first line, then args/return/raise sections (see `CONTRIBUTING.md`).
 - Python 3.11+ only.
-- JS follows ESLint config (4-space indent, double quotes).
+- JS formatting follows `.editorconfig`; checks follow `eslint.config.mjs`.
 
 ## graphify
 
