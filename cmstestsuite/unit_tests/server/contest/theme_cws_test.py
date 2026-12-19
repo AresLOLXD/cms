@@ -134,7 +134,7 @@ class TestCwsPages(unittest.TestCase):
                 re.findall(r'(?:src|href)="(static/[^"]+\.(?:js|css))"', head),
                 ["static/theme.js", "static/controls_menu.js",
                  "static/css/bootstrap.min.css", "static/cws_style.css",
-                 "static/jq/jquery-3.7.1.min.js",
+                 "static/jq/jquery-4.1.0.min.js",
                  "static/js/bootstrap.bundle.min.js",
                  "static/cws_utils.js"], name)
 

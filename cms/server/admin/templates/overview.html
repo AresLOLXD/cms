@@ -127,7 +127,7 @@ function update_workers_status(response)
     for (var i in response['data'])
     {
         var job = "";
-        if ($.isArray(response['data'][i]['operations'])) {
+        if (Array.isArray(response['data'][i]['operations'])) {
             job = utils.repr_job(response['data'][i]['operations'][0]);
             if (response['data'][i]['operations'].length > 1) {
                 job = page_message("and_more", {job: job, count: response['data'][i]['operations'].length - 1});

@@ -579,12 +579,12 @@ CMS.AWSUtils.sort_table = function(table, column_idx, ascending) {
     column_header.find(".column-sort").html(ascending ? "&uarr;" : "&darr;");
 
     // Do the sorting, by initial column and then by selected column.
-    table_rows
+    table_rows = $(table_rows.toArray()
         .sort(get_table_row_comparator(initial_column_idx, numeric, ascending))
-        .sort(get_table_row_comparator(column_idx, numeric, ascending))
-        .each(function(idx, row) {
-            table.children("tbody").append(row)
-        });
+        .sort(get_table_row_comparator(column_idx, numeric, ascending)));
+    table_rows.each(function(idx, row) {
+        table.children("tbody").append(row)
+    });
 
     if (ranks_column) {
         table_rows.each(function(idx, row) {

@@ -269,9 +269,7 @@ const context = {
     JSON, Object, Array, parseInt, console,
     document: {},
     recorded,
-    $: Object.assign((selector) => box(selector), {
-        isArray: Array.isArray,
-    }),
+    $: (selector) => box(selector),
     Chart: class {
         constructor(canvas, config) {
             Object.assign(this, config);
