@@ -15,7 +15,7 @@ on:
       - "**"
   pull_request:
 
-# The job only checks the repository out.
+# The jobs only check the repository out.
 permissions:
   contents: read
 
@@ -73,3 +73,19 @@ jobs:
       - name: Run tests
         run: |
           docker compose -p cms -f docker/docker-compose.test.yml run --rm testcms
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint

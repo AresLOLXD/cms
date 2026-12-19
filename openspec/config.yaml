@@ -9,7 +9,7 @@ context: |
   Tests are pytest. Never run a bare pytest over the whole suite: the gevent and
   asyncio groups need separate processes (see CLAUDE.md, "Testing").
   Lint is `pyflakes cms cmscommon cmscontrib cmsranking cmstaskenv cmstestsuite`,
-  plus eslint for JS under cms/server/*/static.
+  plus `npm ci && npm run lint` (ESLint) for JS under cms/server and cmsranking/static.
   Every Scenario in a delta spec needs at least one test.
 
 rules:
