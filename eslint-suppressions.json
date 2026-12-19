@@ -1,0 +1,128 @@
+{
+  "cms/server/admin/static/aws_utils.js": {
+    "eqeqeq": {
+      "count": 37
+    },
+    "no-new": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 4
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "cms/server/admin/static/web_rpc.js": {
+    "eqeqeq": {
+      "count": 2
+    }
+  },
+  "cms/server/contest/static/cws_utils.js": {
+    "eqeqeq": {
+      "count": 9
+    },
+    "no-new": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 3
+    }
+  },
+  "cms/server/static/theme.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "cmsranking/static/Chart.js": {
+    "eqeqeq": {
+      "count": 2
+    },
+    "no-redeclare": {
+      "count": 5
+    }
+  },
+  "cmsranking/static/Config.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "cmsranking/static/DataStore.js": {
+    "eqeqeq": {
+      "count": 40
+    },
+    "no-redeclare": {
+      "count": 3
+    },
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "cmsranking/static/HistoryStore.js": {
+    "eqeqeq": {
+      "count": 26
+    },
+    "no-redeclare": {
+      "count": 3
+    }
+  },
+  "cmsranking/static/Overview.js": {
+    "eqeqeq": {
+      "count": 6
+    },
+    "no-redeclare": {
+      "count": 17
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "cmsranking/static/Scoreboard.js": {
+    "eqeqeq": {
+      "count": 12
+    },
+    "no-redeclare": {
+      "count": 4
+    },
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "cmsranking/static/TeamSearch.js": {
+    "eqeqeq": {
+      "count": 4
+    },
+    "no-redeclare": {
+      "count": 1
+    }
+  },
+  "cmsranking/static/TimeView.js": {
+    "eqeqeq": {
+      "count": 3
+    }
+  },
+  "cmsranking/static/UserDetail.js": {
+    "eqeqeq": {
+      "count": 7
+    },
+    "no-prototype-builtins": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "cmsranking/static/i18n.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "cmsranking/static/theme.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  }
+}
