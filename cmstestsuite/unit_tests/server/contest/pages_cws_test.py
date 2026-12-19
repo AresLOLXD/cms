@@ -206,11 +206,18 @@ FAIL = POSTED + ".done().fail()"
 
 
 def run_register(steps: list[list], new_user: bool = True,
-                 passwords: tuple[str, str] = ("secret1", "secret1")) \
-        -> list[list[str]]:
-    """Run steps of the registration script after its ready handler."""
+                 passwords: tuple[str, str] = ("secret1", "secret1"),
+                 hidden: str | None = None) -> list[list[str]]:
+    """Run steps of the registration script after its ready handler.
+
+    new_user: the pill the page shows as pressed.
+    hidden: the value of the new_user input, if it differs from the pill.
+
+    """
     return run_page_script(register_page(), [READY, *steps], {
-        "input[name=new_user].val()": "true" if new_user else "false",
+        "#register-pill.hasClass(active)": new_user,
+        "input[name=new_user].val()":
+            hidden or ("true" if new_user else "false"),
         "#password.val()": passwords[0],
         "#password-confirm.val()": passwords[1]})[1:]
 
@@ -284,6 +291,20 @@ class TestRegistrationPage(unittest.TestCase):
             ['<button type="submit" class="btn btn-primary btn-lg" disabled '
              'autocomplete="off">'])
 
+    def test_the_browser_checks_the_user_name_as_the_server_does(self):
+        # Issue #92: browsers compile the pattern with the v flag, where a
+        # hyphen in a class must be escaped, and ignore an invalid one
+        self.assertIn(r' pattern="^[A-Za-z0-9_\-]+$" ',
+                      element(register_page(), "username"))
+
+    def test_there_is_a_place_for_the_other_failures(self):
+        # Issue #93
+        self.assertRegex(
+            register_page(),
+            r'<div class="alert alert-danger d-none" role="alert" '
+            r'id="signup-error">\s*An error occured while the server was '
+            r'handling your request.\s*</div>')
+
     def test_each_field_that_can_be_refused_has_a_place_for_the_message(self):
         # Scenario: A field the server refuses
         # (Bootstrap shows an .invalid-feedback that follows an .is-invalid
@@ -338,9 +359,25 @@ class TestRegistrationScript(unittest.TestCase):
             self.assertIn("#signup .invalid-feedback.text()", calls)
             # the user name and password stay, and nothing typed is touched
             text = "\n".join(calls)
-            self.assertNotRegex(text, r"#(username|password)(-input)?\.")
+            self.assertNotRegex(
+                text, r"#(username|password)(-input)?\."
+                r"(prop|val|hide|show|closest)\(")
             self.assertNotRegex(
                 text, r"#(%s)\.val\(" % "|".join(PROFILE_FIELDS))
+
+    def test_the_rules_for_new_users_do_not_apply_to_joining(self):
+        # Issue #92: as on the server, the characters of the user name and
+        # the length of the password are checked for new users only
+        joined, back = run_register([
+            ["#join-pill.click()", "join-pill", {}],
+            ["#register-pill.click()", "register-pill", {}]])
+
+        self.assertIn("#username.removeAttr(pattern)", joined)
+        self.assertIn("#password.removeAttr(minlength)", joined)
+        # what the page had, not a copy of it
+        self.assertIn("#username.attr(pattern,#username.attr(pattern))", back)
+        self.assertIn("#password.attr(minlength,#password.attr(minlength))",
+                      back)
 
     def test_the_script_enables_the_button_after_taking_the_submit(self):
         # Protects the same: if the script dies before it has taken the
@@ -350,6 +387,54 @@ class TestRegistrationScript(unittest.TestCase):
         enable = "#signup button[type=submit].prop(disabled,false)"
         self.assertIn(enable, ready)
         self.assertLess(ready.index("#signup.submit()"), ready.index(enable))
+
+    def test_the_submit_is_taken_over_before_anything_can_fail(self):
+        # If a later line throws, the browser must not send the form without
+        # the check of the confirmation.
+        for passwords in (("secret1", "secret1"), ("secret1", "secret2")):
+            sent = run_register([SUBMIT], passwords=passwords)[0]
+
+            self.assertEqual(sent[0], "preventDefault", passwords)
+
+    def test_the_page_sends_the_choice_it_shows(self):
+        # A browser may restore the hidden input on a reload, not the pills.
+        sent = run_register([SUBMIT], hidden="false")[0]
+        self.assertLess(sent.index("input[name=new_user].val(true)"),
+                        sent.index(POSTED))
+        # and the confirmation is still checked
+        refused = run_register([SUBMIT], hidden="false",
+                               passwords=("secret1", "secret2"))[0]
+        self.assertIn("#password-confirm.addClass(is-invalid)", refused)
+        self.assertNotIn(POSTED, refused)
+
+        joined = run_register([SUBMIT], new_user=False, hidden="true",
+                              passwords=("secret1", ""))[0]
+        self.assertLess(joined.index("input[name=new_user].val(false)"),
+                        joined.index(POSTED))
+
+    def test_one_request_at_a_time(self):
+        # Issue #93: a double click sends one request
+        sent, finished = run_register(
+            [SUBMIT, [FAIL + ".always()", "request"]])
+
+        button = "#signup button[type=submit].prop(disabled,%s)"
+        self.assertLess(sent.index(button % "true"), sent.index(POSTED))
+        self.assertIn(button % "false", finished)
+
+    def test_any_other_failure_shows_a_message(self):
+        # Issue #93. A new user has no password to get wrong, so its 403 is
+        # not about the password; 0 is a request that got no answer.
+        for new_user, status in ((True, 400), (False, 400), (True, 500),
+                                 (True, 0), (True, 403)):
+            sent, refused = run_register(
+                [SUBMIT, [FAIL, "request", {"status": status}]],
+                new_user=new_user)
+
+            # the message of an earlier request goes
+            self.assertIn("#signup-error.addClass(d-none)", sent)
+            self.assertEqual(
+                [call for call in refused if call.startswith("#")],
+                ["#signup-error.removeClass(d-none)"], (new_user, status))
 
     def test_a_refused_field_is_marked(self):
         # Scenario: A field the server refuses
@@ -361,7 +446,6 @@ class TestRegistrationScript(unittest.TestCase):
                  "This user is already registered in the contest."),
                 (True, 404, "username", "No such user."),
                 (False, 404, "username", "No such user."),
-                (True, 403, "password", "The password is not correct."),
                 (False, 403, "password", "The password is not correct.")):
             sent, refused = run_register(
                 [SUBMIT, [FAIL, "request", {"status": status}]],

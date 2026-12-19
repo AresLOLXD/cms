@@ -167,7 +167,9 @@ console.log(JSON.stringify(page.steps.map(([name, self, ...args]) => {
     calls = [];
     for (const a of args) {
         // an event handler may stop the default action of its event
-        if (a && typeof a === "object") a.preventDefault = () => {};
+        if (a && typeof a === "object") {
+            a.preventDefault = () => calls.push("preventDefault");
+        }
     }
     if (self === null) {
         context[name](...args);

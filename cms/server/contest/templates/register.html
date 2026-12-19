@@ -17,6 +17,7 @@ const registerFields = [
 function clearErrors() {
     $("#signup .is-invalid").removeClass("is-invalid");
     $("#signup .invalid-feedback").text("");
+    $("#signup-error").addClass("d-none");
 }
 
 function showError(fieldName, message) {
@@ -31,10 +32,16 @@ function markCurrent(pill) {
 }
 
 $(document).ready(function() {
+    // the server applies these two rules to new users only
+    const usernamePattern = $("#username").attr("pattern");
+    const passwordMinLength = $("#password").attr("minlength");
+
     $("#register-pill").click(function(e) {
         clearErrors();
         markCurrent(this);
         $("#password-help").removeClass("d-none");
+        $("#username").attr("pattern", usernamePattern);
+        $("#password").attr("minlength", passwordMinLength);
         $('input[name=new_user]').val(true);
         registerFields.forEach((fieldName) => {
             $(`#${fieldName}`).prop("disabled", false);
@@ -50,6 +57,8 @@ $(document).ready(function() {
         markCurrent(this);
         // the hint is about a new password
         $("#password-help").addClass("d-none");
+        $("#username").removeAttr("pattern");
+        $("#password").removeAttr("minlength");
         $('input[name=new_user]').val(false);
         registerFields.forEach((fieldName) => {
             $(`#${fieldName}`).prop("disabled", true);
@@ -61,9 +70,13 @@ $(document).ready(function() {
     });
 
     $("#signup").submit(function(e) {
+        // first, so that an error below cannot let the browser send the form
+        e.preventDefault();
         clearErrors();
 
-        let isNewUser = $('input[name=new_user]').val() == 'true';
+        // what the page shows: a reload may restore the hidden input, not the pills
+        let isNewUser = $("#register-pill").hasClass("active");
+        $('input[name=new_user]').val(isNewUser);
 
         // Check that passwords are the same
         if (isNewUser && $("#password").val() !== $("#password-confirm").val()) {
@@ -73,6 +86,8 @@ $(document).ready(function() {
             var url = $(this).attr('action');
 
             $("#submit-button-loading").show();
+            // one request at a time
+            $("#signup button[type=submit]").prop("disabled", true);
 
             $.post(url, data).done(function(data) {
                 $("#signup-mask").hide();
@@ -90,16 +105,17 @@ $(document).ready(function() {
                 } else if (data.status === 404) {
                     // Invalid username
                     showError("username", "{% trans %}No such user.{% endtrans %}");
-                } else if (data.status === 403) {
+                } else if (data.status === 403 && !isNewUser) {
                     // Password does not match
                     showError("password", "{% trans %}The password is not correct.{% endtrans %}");
+                } else {
+                    $("#signup-error").removeClass("d-none");
                 }
             }).always(function() {
                 $("#submit-button-loading").hide();
+                $("#signup button[type=submit]").prop("disabled", false);
             });
         }
-
-        e.preventDefault();
     });
 
     // only now: a form the browser sends by itself skips the check above
@@ -163,7 +179,7 @@ $(document).ready(function() {
                 <div id="credentials">
                     <div id="username-input" class="register_field mb-3">
                         <label class="form-label" for="username">{% trans %}Username{% endtrans %}</label>
-                        <input required minlength="1" maxlength="{{ MAX_INPUT_LENGTH }}" pattern="^[A-Za-z0-9_-]+$" type="text" class="form-control" name="username" id="username" aria-describedby="username-error">
+                        <input required minlength="1" maxlength="{{ MAX_INPUT_LENGTH }}" pattern="^[A-Za-z0-9_\-]+$" type="text" class="form-control" name="username" id="username" aria-describedby="username-error">
                         <div class="invalid-feedback" id="username-error"></div>
                     </div>
                     <div id="password-input" class="register_field mb-3">
@@ -183,6 +199,9 @@ $(document).ready(function() {
                         <input required minlength="{{ MIN_PASSWORD_LENGTH }}" maxlength="{{ MAX_INPUT_LENGTH }}" type="password" class="form-control" name="password-confirm" id="password-confirm" autocomplete="new-password" aria-describedby="password-confirm-error">
                         <div class="invalid-feedback" id="password-confirm-error"></div>
                     </div>
+                </div>
+                <div class="alert alert-danger d-none" role="alert" id="signup-error">
+                    {% trans %}An error occured while the server was handling your request.{% endtrans %}
                 </div>
                 {# shortcut: without scripts the button stays disabled with no explanation, add a translated noscript message if one is wanted; autocomplete="off" keeps Firefox from restoring the button as enabled #}
                 <button type="submit" class="btn btn-primary btn-lg" disabled autocomplete="off">{% trans %}Register{% endtrans %}</button>
