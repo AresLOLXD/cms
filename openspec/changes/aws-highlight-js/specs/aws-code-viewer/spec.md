@@ -20,7 +20,7 @@ The AWS file viewer SHALL highlight a file according to its extension for every 
 - **THEN** its text is shown without highlighting
 
 ### Requirement: Text with a very long word or blank run is shown without highlighting
-Text that has a run of 100 or more characters without whitespace, or of 1000 or more whitespace characters (spaces, tabs, line ends), SHALL be shown without highlighting, so that opening or comparing it does not stall the page. This takes precedence over highlighting by the extension. The file viewer decides for the whole file; the diff decides line by line, without the `+`, `-` or space at its start.
+Text with a run of 100 or more characters without whitespace, or of 1000 or more whitespace characters, SHALL be shown without highlighting, whatever its extension, so that it does not stall the page. Whitespace here is only space, tab and line ends: other blanks, such as a non-breaking space, are part of a word. The viewer decides for the whole file; the diff line by line, without the `+`, `-` or space at its start.
 
 #### Scenario: A very long word
 - **WHEN** the administrator opens, or compares, a source file with a run of 100 or more characters without whitespace

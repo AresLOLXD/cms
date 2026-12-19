@@ -346,6 +346,16 @@ class TestFileViewer(unittest.TestCase):
 
         self.assertIn('class="hljs-number"', element(shown, "code"))
 
+    def test_other_blank_characters_are_part_of_a_word(self):
+        # Scenario: A very long word (a non-breaking space is not a blank:
+        # to the PHP grammar it is part of an identifier)
+        # The tag: without it the PHP grammar colours nothing anyway.
+        content = "<?php " + "a\u00a0" * 60
+        code = element(open_file("a.php", content), "code")
+
+        self.assertNotIn("<span", code)
+        self.assertEqual(shown_text(code), content)
+
     def test_a_huge_testcase_input(self):
         # Scenario: A huge testcase input
         shown = open_file("input_<b>", "1" * 100001)
