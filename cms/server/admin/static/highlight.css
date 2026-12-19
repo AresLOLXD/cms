@@ -7,7 +7,6 @@ pre.code-view {
     margin: 0.5em 0;
     padding: 1em;
     overflow: auto;
-    border-left: 0;
     color: var(--code-text);
     background: var(--code-bg);
     font-family: Consolas, Monaco, 'Andale Mono', 'Ubuntu Mono', monospace;
@@ -80,4 +79,22 @@ pre.code-view > .line-numbers {
 .hljs-template-variable,
 .hljs-variable {
     color: var(--code-important);
+}
+
+/* The diff. A block is as wide as the code, so a mark covers the whole line. */
+.diff-added,
+.diff-removed {
+    display: block;
+}
+
+.diff-added {
+    background: rgba(0, 255, 128, 0.1);
+}
+
+.diff-removed {
+    background: rgba(255, 0, 0, 0.1);
+}
+
+.diff-hunk {
+    color: var(--code-comment);
 }

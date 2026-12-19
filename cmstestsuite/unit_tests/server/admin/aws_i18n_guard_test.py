@@ -265,6 +265,5 @@ def test_every_script_is_checked():
     # ones (Chart.js, highlight.js) are not ours.
     on_disk = {str(f.relative_to(lint.ADMIN))
                for f in (lint.ADMIN / "static").glob("*.js")
-               if f.name not in (
-                   "chart.umd.min.js", "highlight.min.js", "prism.js")}
+               if f.name not in ("chart.umd.min.js", "highlight.min.js")}
     assert on_disk == set(lint.SCRIPT_FILES)

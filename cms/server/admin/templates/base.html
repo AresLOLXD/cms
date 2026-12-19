@@ -11,10 +11,8 @@
     <script src="{{ static_url("static", "aws_utils.js") }}"></script>
     <script src="{{ static_url("static", "jq", "jquery-3.7.1.min.js") }}"></script>
     {% block libraries %}{% endblock libraries %}
-    <link rel="stylesheet" type="text/css" href="{{ static_url("static", "prism.css") }}">
     <link rel="stylesheet" type="text/css" href="{{ static_url("static", "highlight.css") }}">
     <script src="{{ static_url("static", "highlight.min.js") }}"></script>
-    <script src="{{ static_url("static", "prism.js") }}" data-manual></script>
 
     {% if contest is none %}
     <title>{% trans %}Admin{% endtrans %}</title>

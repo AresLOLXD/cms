@@ -37,7 +37,6 @@ export default defineConfig([
         "**/*.min.js",
         "cms/server/static/jq/**",
         "cmsranking/static/lib/**",
-        "cms/server/admin/static/prism.js",
     ]),
     js.configs.recommended,
     {
@@ -66,7 +65,6 @@ export default defineConfig([
     sharedNames("cms/server/admin/static", [
         "get_cookie",  // web_rpc.js
         "hljs",        // highlight.min.js
-        "Prism",       // prism.js
         "utils",       // templates/base.html
     ]),
     sharedNames("cms/server/contest/static", [

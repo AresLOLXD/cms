@@ -65,6 +65,11 @@ class Element {
     append(child) { this.children.push(child); return this; }
     prepend(child) { this.children.unshift(child); return this; }
     inner() { return this.children.map(markup).join(""); }
+    text_content() {
+        return this.inner().replace(/<[^>]*>/g, "").replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+            .replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+    }
     markup() {
         let open = this.tag;
         if (this.classes.length) {
@@ -82,7 +87,8 @@ class Element {
     }
 }
 const page = new Element("div");
-const recorded = {selected: null, commands: []};
+const recorded = {selected: null, clipboard: null};
+const listeners = {};
 const context = {
     console, recorded,
     window: {
@@ -90,12 +96,30 @@ const context = {
         getSelection: () => ({removeAllRanges: () => {}, addRange: () => {}}),
     },
     document: {
-        addEventListener: () => {},
+        addEventListener: (name, listener) => { listeners[name] = listener; },
+        removeEventListener: (name) => { delete listeners[name]; },
         createTextNode: (text) => ({markup: () => escape(text)}),
         createRange: () => ({
-            selectNodeContents: (node) => { recorded.selected = node; },
+            setStartBefore: (node) => { recorded.selected = node; },
+            setEndAfter: () => {},
         }),
-        execCommand: (command) => recorded.commands.push(command),
+        // As a browser: the copy event, else the text of the selection,
+        // which has no final line end.
+        execCommand: (command) => {
+            if (command !== "copy") {
+                return;
+            }
+            recorded.clipboard = recorded.selected.text_content()
+                .replace(/\n$/, "");
+            if (listeners.copy) {
+                listeners.copy({
+                    clipboardData: {setData: (type, text) => {
+                        recorded.clipboard = text;
+                    }},
+                    preventDefault: () => {},
+                });
+            }
+        },
     },
     $: (selector) => {
         const tag = /^<(\w+)>$/.exec(selector);
@@ -131,7 +155,8 @@ context.press_copy = () => {
     const link = page.find("a").find(a => a.handlers.click);
     link.handlers.click({preventDefault: () => {}});
     return {selected: recorded.selected.markup(),
-            commands: recorded.commands};
+            clipboard: recorded.clipboard,
+            listening: Object.keys(listeners).includes("copy")};
 };
 process.stdout.write(JSON.stringify(vm.runInContext(scenario, context)));
 """
@@ -160,6 +185,21 @@ def element(markup: str, tag: str) -> str:
 def shown_text(markup: str) -> str:
     """Return the text a browser shows for the markup."""
     return html.unescape(re.sub(r"<[^>]*>", "", markup))
+
+
+def compare(name: str, diff: str) -> str:
+    files = [{"fname": name, "diff": diff}]
+    return run("compare(%s);" % json.dumps(files))
+
+
+def diff_lines(markup: str) -> list[tuple[str, str]]:
+    """Return the class and the content of each line of the only diff."""
+    lines = re.findall(r'<span class="(diff-[\w-]+)">(.*?)\n</span>',
+                       element(markup, "code"), re.S)
+    # Nothing is shown outside the lines.
+    assert "".join(shown_text(content) + "\n" for _, content in lines) \
+        == shown_text(element(markup, "code"))
+    return lines
 
 
 def numbers(markup: str) -> list[str]:
@@ -240,12 +280,14 @@ class TestFileViewer(unittest.TestCase):
 
     def test_copying_a_numbered_file(self):
         # Scenario: Copying a numbered file
-        content = "int a;\n\nint b;\n"
+        # The file as it is: its line ends and the last one too.
+        content = "int a;\r\n\n<b> &amp;\n"
         copied = run("open('a.c', %s); press_copy();" % json.dumps(content))
 
-        self.assertEqual(copied["commands"], ["copy"])
+        self.assertEqual(copied["clipboard"], content)
+        # Only the code is selected, and later copies are left alone.
         self.assertTrue(copied["selected"].startswith("<code "))
-        self.assertEqual(shown_text(copied["selected"]), content)
+        self.assertFalse(copied["listening"])
 
     def test_every_line_has_a_number(self):
         # Scenario: Copying a numbered file (the numbers beside the code)
@@ -277,6 +319,53 @@ class TestFileViewer(unittest.TestCase):
 
         self.assertEqual(shown, '<h1>input_&lt;b&gt;</h1>'
                                 '<a href="/aws/file">download</a>')
+
+
+@unittest.skipIf(shutil.which("node") is None, "node is not installed")
+class TestDiff(unittest.TestCase):
+
+    def test_comparing_two_submissions(self):
+        # Scenario: Comparing two submissions
+        # ("---i;" is the removal of "--i;": the server sends no headers)
+        sent = ["@@ -1,3 +1,3 @@", " int main() {", "-return 1;",
+                "---i;", "+return 2;", "+", "-", " }"]
+
+        lines = diff_lines(compare("a.cpp", "\n".join(sent)))
+
+        self.assertEqual(
+            [kind for kind, _ in lines],
+            ["diff-hunk", "diff-context", "diff-removed", "diff-removed",
+             "diff-added", "diff-added", "diff-removed", "diff-context"])
+        # The "+", "-" or space stays at the start of each line.
+        self.assertEqual([shown_text(content) for _, content in lines], sent)
+        for number, prefix in ((2, "-"), (4, "+")):
+            content = lines[number][1]
+            self.assertTrue(content.startswith(
+                prefix + '<span class="hljs-keyword">return</span>'), content)
+        self.assertNotIn("<span", lines[0][1])
+
+    def test_a_source_that_contains_html(self):
+        # Scenario: A source that contains HTML (compared)
+        for name in ("a.cpp", "a.php", "submission.txt"):
+            sent = ["@@ -1 +1,2 @@ <img src=x onerror=alert(0)>"] \
+                + [prefix + line for prefix in " +-"
+                   for line in PROBE.splitlines()]
+
+            shown = compare(name, "\n".join(sent))
+
+            self.assertNotIn("<img", shown, name)
+            self.assertEqual(shown.count("</code>"), 1, name)
+            self.assertEqual(shown.count("</pre>"), 1, name)
+            self.assertEqual(
+                [shown_text(content) for _, content in diff_lines(shown)],
+                sent, name)
+
+    def test_a_file_that_cannot_be_compared_says_why(self):
+        # Scenario: Comparing two submissions (a file with no difference)
+        shown = run("compare(%s);" % json.dumps(
+            [{"fname": "<b>.c", "status": "No <changes>"}]))
+
+        self.assertEqual(shown, "<h2>&lt;b&gt;.c</h2><p>No &lt;changes&gt;</p>")
 
 
 if __name__ == "__main__":

@@ -296,11 +296,20 @@ CMS.AWSUtils.prototype.file_received = function(response, error) {
         elements.push($('<a>').text(CMS.AWSUtils.t("copy")).prop('href', '#').on('click', (event) => {
             var range = document.createRange();
             var code_area = $('#subpage_content code')[0];
-            range.selectNodeContents(code_area);
+            range.setStartBefore(code_area);
+            range.setEndAfter(code_area);
             window.getSelection().removeAllRanges();
             window.getSelection().addRange(range);
+            // The selection loses the last line end: give the clipboard the
+            // file itself.
+            const put_file = (copy) => {
+                copy.clipboardData.setData('text/plain', response);
+                copy.preventDefault();
+            };
+            document.addEventListener('copy', put_file);
             // execCommand is deprecated, but this seems much less annoying than the new clipboard api
             document.execCommand('copy');
+            document.removeEventListener('copy', put_file);
             event.preventDefault(); // prevent the <a> from navigating
         }));
         // The HTML parser turns CRLF and CR into LF. Do it first, so that
@@ -1269,6 +1278,33 @@ CMS.AWSUtils.prototype.update_diff_ids = function(ev) {
 }
 
 /**
+ * Return a <code> element with the lines of a unified diff: the added and
+ * removed ones marked, each highlighted as language without its first
+ * character, the "+", "-" or space.
+ */
+CMS.AWSUtils.diff_code = function(diff, language) {
+    const kinds = {"+": "diff-added", "-": "diff-removed", " ": "diff-context"};
+    const codearea = $('<code>').addClass('language-' + language);
+    // shortcut: each line is highlighted alone, so the next lines of a block
+    // comment or string are coloured as code. Highlight both versions whole
+    // if that ever misleads.
+    for (const line of diff.split("\n")) {
+        const element = $('<span>');
+        // The server sends no "---" or "+++" header: a line that starts
+        // like one is a removed or added line.
+        if (Object.hasOwn(kinds, line[0])) {
+            CMS.AWSUtils.fill_code(element, line.slice(1), language)
+                .addClass(kinds[line[0]])
+                .prepend(document.createTextNode(line[0]));
+        } else {
+            element.text(line).addClass('diff-hunk');
+        }
+        codearea.append(element.append(document.createTextNode("\n")));
+    }
+    return codearea;
+};
+
+/**
  * Renders a diff that was received from the server.
  */
 CMS.AWSUtils.prototype.show_diff = function(response, error) {
@@ -1287,13 +1323,10 @@ CMS.AWSUtils.prototype.show_diff = function(response, error) {
             continue;
         }
         var lang_name = CMS.AWSUtils.filename_to_lang(x.fname);
-        var codearea = $('<code>').text(x.diff)
-            .addClass('language-diff-' + lang_name)
-            .addClass('diff-highlight');
-        elements.push($('<pre>').append(codearea));
+        const codearea = CMS.AWSUtils.diff_code(x.diff, lang_name);
+        elements.push($('<pre>').addClass('code-view').append(codearea));
     }
     this.display_subpage(elements);
-    Prism.highlightAllUnder(document.getElementById('subpage_content'));
 }
 
 /**

@@ -1,9 +1,9 @@
 ## 1. Library and viewer
 
-- [ ] 1.1 Vendor highlight.js 11.13.0 with Pascal and Haskell, its license in `debian/copyright`, and its stylesheet on the theme variables; update the vendored-library, theme and translation tests
-- [ ] 1.2 File viewer: highlight by extension, line numbers, copy, plain text for unknown extensions; tests for those scenarios
-- [ ] 1.3 Diff view: highlighted lines with added and removed marks; tests for the diff and the HTML-as-text scenarios
-- [ ] 1.4 Remove Prism and its references, including the lint configuration's vendored list
+- [x] 1.1 Vendor highlight.js 11.13.0 with Pascal and Haskell, its license in `debian/copyright`, and its stylesheet on the theme variables; update the vendored-library, theme and translation tests
+- [x] 1.2 File viewer: highlight by extension, line numbers, copy, plain text for unknown extensions; tests for those scenarios
+- [x] 1.3 Diff view: highlighted lines with added and removed marks; tests for the diff and the HTML-as-text scenarios
+- [x] 1.4 Remove Prism and its references, including the lint configuration's vendored list
 
 ## 2. Verify
 
