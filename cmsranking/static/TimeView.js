@@ -29,7 +29,7 @@ function format_time(time, full) {
 
 function _get_time() {
     // Return the seconds since January 1, 1970 00:00:00 UTC
-    return $.now() / 1000;
+    return Date.now() / 1000;
 }
 
 var TimeView = new function () {

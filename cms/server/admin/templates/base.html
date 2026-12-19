@@ -50,8 +50,8 @@ function init()
 
     // delegate() ensures that the event is fired even for elements
     // that are added in the future.
-    $(document).delegate('.toggling_on', 'click', utils.toggle_visibility);
-    $(document).delegate('.toggling_off', 'click', utils.toggle_visibility);
+    $(document).on('click', '.toggling_on', utils.toggle_visibility);
+    $(document).on('click', '.toggling_off', utils.toggle_visibility);
 
     $(".diff-radio").change(utils.update_diff_ids);
 
