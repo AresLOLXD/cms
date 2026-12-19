@@ -74,7 +74,9 @@ $(document).ready(function() {
         e.preventDefault();
         clearErrors();
 
-        let isNewUser = $('input[name=new_user]').val() == 'true';
+        // what the page shows: a reload may restore the hidden input, not the pills
+        let isNewUser = $("#register-pill").hasClass("active");
+        $('input[name=new_user]').val(isNewUser);
 
         // Check that passwords are the same
         if (isNewUser && $("#password").val() !== $("#password-confirm").val()) {
@@ -144,8 +146,7 @@ $(document).ready(function() {
             {% if next_page is not none %}
             <input type="hidden" name="next" value="{{ next_page }}">
             {% endif %}
-            {# Firefox would restore "join" on a reload, with the "new user" view shown #}
-            <input type="hidden" name="new_user" value="true" autocomplete="off" />
+            <input type="hidden" name="new_user" value="true" />
             <fieldset>
                 <div id="profile">
                     <div class="register_field mb-3">

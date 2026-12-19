@@ -206,11 +206,18 @@ FAIL = POSTED + ".done().fail()"
 
 
 def run_register(steps: list[list], new_user: bool = True,
-                 passwords: tuple[str, str] = ("secret1", "secret1")) \
-        -> list[list[str]]:
-    """Run steps of the registration script after its ready handler."""
+                 passwords: tuple[str, str] = ("secret1", "secret1"),
+                 hidden: str | None = None) -> list[list[str]]:
+    """Run steps of the registration script after its ready handler.
+
+    new_user: the pill the page shows as pressed.
+    hidden: the value of the new_user input, if it differs from the pill.
+
+    """
     return run_page_script(register_page(), [READY, *steps], {
-        "input[name=new_user].val()": "true" if new_user else "false",
+        "#register-pill.hasClass(active)": new_user,
+        "input[name=new_user].val()":
+            hidden or ("true" if new_user else "false"),
         "#password.val()": passwords[0],
         "#password-confirm.val()": passwords[1]})[1:]
 
@@ -241,8 +248,8 @@ class TestRegistrationPage(unittest.TestCase):
         self.assertIn(XSRF, form)
         self.assertIn('<input type="hidden" name="next" value="/c/tasks">',
                       form)
-        self.assertIn('<input type="hidden" name="new_user" value="true" '
-                      'autocomplete="off" />', form)
+        self.assertIn('<input type="hidden" name="new_user" value="true" />',
+                      form)
         for field, name in (("first_name", "first_name"),
                             ("last_name", "last_name"), ("email", "email"),
                             ("username", "username"),
@@ -283,9 +290,6 @@ class TestRegistrationPage(unittest.TestCase):
                        r'[^<>]*>', form),
             ['<button type="submit" class="btn btn-primary btn-lg" disabled '
              'autocomplete="off">'])
-        # nor bring back the join choice on a reload, which the pills would
-        # not show and which skips the check of the confirmation
-        self.assertIn('name="new_user" value="true" autocomplete="off"', form)
 
     def test_the_browser_checks_the_user_name_as_the_server_does(self):
         # Issue #92: browsers compile the pattern with the v flag, where a
@@ -391,6 +395,22 @@ class TestRegistrationScript(unittest.TestCase):
             sent = run_register([SUBMIT], passwords=passwords)[0]
 
             self.assertEqual(sent[0], "preventDefault", passwords)
+
+    def test_the_page_sends_the_choice_it_shows(self):
+        # A browser may restore the hidden input on a reload, not the pills.
+        sent = run_register([SUBMIT], hidden="false")[0]
+        self.assertLess(sent.index("input[name=new_user].val(true)"),
+                        sent.index(POSTED))
+        # and the confirmation is still checked
+        refused = run_register([SUBMIT], hidden="false",
+                               passwords=("secret1", "secret2"))[0]
+        self.assertIn("#password-confirm.addClass(is-invalid)", refused)
+        self.assertNotIn(POSTED, refused)
+
+        joined = run_register([SUBMIT], new_user=False, hidden="true",
+                              passwords=("secret1", ""))[0]
+        self.assertLess(joined.index("input[name=new_user].val(false)"),
+                        joined.index(POSTED))
 
     def test_one_request_at_a_time(self):
         # Issue #93: a double click sends one request
