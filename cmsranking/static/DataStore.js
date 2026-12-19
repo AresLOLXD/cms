@@ -447,6 +447,13 @@ var DataStore = new function () {
     self.delete_user = function (key) {
         var old_data = self.users[key];
 
+        if (old_data === undefined) {
+            return;
+        }
+
+        // Deselect while the user still exists: the listeners read it.
+        self.set_selected(key, false);
+
         delete self.users[key];
 
         console.info("Deleted user " + key);
@@ -709,15 +716,6 @@ var DataStore = new function () {
 
         self.user_update.add(function (u_id, old_user, user) {
             user["rank"] = old_user["rank"];
-            delete old_user["rank"];
-        });
-
-        self.user_update.add(function (u_id, old_user) {
-            /* We're assuming that the user has its score set to zero and thus
-               has the highest possible rank (this is because the server should
-               have already deleted all its submissions and subchanges). So its
-              deletion won't cause changes in others' ranks.
-             */
             delete old_user["rank"];
         });
 
@@ -1197,6 +1195,11 @@ var DataStore = new function () {
     };
 
     self.set_selected = function (u_id, flag, color_idx) {
+        // Another tab may drop the selection of a user unknown here.
+        if (self.users[u_id] === undefined) {
+            return;
+        }
+
         if (self.users[u_id]["selected"] == 0 && flag) {
             // We have to assign a color
             if (!(color_idx > 0))
@@ -1236,7 +1239,6 @@ var DataStore = new function () {
     });
 
     self.user_delete.add(function (key, old_data) {
-        self.set_selected(key, false);
         delete old_data["selected"];
     });
 };
