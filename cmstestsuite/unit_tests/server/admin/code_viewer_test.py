@@ -330,6 +330,22 @@ class TestFileViewer(unittest.TestCase):
 
         self.assertIn('class="hljs-type"', element(shown, "code"))
 
+    def test_a_very_long_run_of_blank_lines(self):
+        # Scenario: A very long run of blank lines
+        for blank in ("\n" * 1000, " \n" * 500, "\t" * 1000):
+            content = "a = 1%sb = 2\n" % blank
+            shown = open_file("a.hs", content)
+            code = element(shown, "code")
+
+            self.assertNotIn("<span", code, repr(blank[:2]))
+            self.assertEqual(shown_text(code), content)
+            self.assertEqual(numbers(shown), [
+                str(n + 1) for n in range(content.count("\n"))])
+        # One character less is still highlighted.
+        shown = open_file("a.hs", "a = 1%sb = 2\n" % ("\n" * 999))
+
+        self.assertIn('class="hljs-number"', element(shown, "code"))
+
     def test_a_huge_testcase_input(self):
         # Scenario: A huge testcase input
         shown = open_file("input_<b>", "1" * 100001)
