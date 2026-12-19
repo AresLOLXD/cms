@@ -346,6 +346,15 @@ class TestFileViewer(unittest.TestCase):
 
         self.assertIn('class="hljs-number"', element(shown, "code"))
 
+    def test_any_whitespace_lengthens_a_blank_run(self):
+        # Scenario: A very long run of blank lines (a form feed does not
+        # end it: to the Haskell grammar it is blank too)
+        content = "a = 1%sb = 2\n" % (("\n" * 999 + "\f") * 2)
+        code = element(open_file("a.hs", content), "code")
+
+        self.assertNotIn("<span", code)
+        self.assertEqual(shown_text(code), content)
+
     def test_other_blank_characters_are_part_of_a_word(self):
         # Scenario: A very long word (a non-breaking space is not a blank:
         # to the PHP grammar it is part of an identifier)
