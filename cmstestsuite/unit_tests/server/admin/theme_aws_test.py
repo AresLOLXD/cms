@@ -36,7 +36,7 @@ from cmstestsuite.unit_tests.server.themecss import AWS_CSS, DARK_ATTRIBUTE, \
 
 
 ADMIN_DIR = importlib.resources.files("cms.server.admin")
-PRISM_CSS = ADMIN_DIR.joinpath("static", "prism.css")
+HIGHLIGHT_CSS = ADMIN_DIR.joinpath("static", "highlight.css")
 
 
 def render_page(page: str, **params) -> str:
@@ -166,9 +166,9 @@ class TestAwsStylesheet(unittest.TestCase):
 
     def test_code_highlighting_reads_the_theme_tokens(self):
         # Scenario: The three servers cover their pages (AWS code highlighting)
-        prism = PRISM_CSS.read_text(encoding="utf-8")
+        highlight = HIGHLIGHT_CSS.read_text(encoding="utf-8")
         for token in ("code-bg", "code-text", "code-keyword", "code-string"):
-            self.assertIn("var(--%s)" % token, prism)
+            self.assertIn("var(--%s)" % token, highlight)
 
 
 if __name__ == "__main__":

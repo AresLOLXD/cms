@@ -226,25 +226,45 @@ document.addEventListener('keydown', function(event) {
     }
 });
 
+/**
+ * Return the highlight.js language of a file, by its extension. An unknown
+ * one is plain text: the language is never guessed.
+ */
 CMS.AWSUtils.filename_to_lang = function(file_name) {
     // TODO: update if adding a new language to cms
-    // (need to also update the prism bundle then)
-    var extension_to_lang = {
-        'cs': 'csharp',
-        'cpp': 'cpp',
-        'c': 'c',
-        'h': 'c',
-        'go': 'go',
-        'hs': 'haskell',
-        'java': 'java',
-        'js': 'javascript',
-        'php': 'php',
-        'py': 'python',
-        'rs': 'rust',
-    }
-    var file_ext = file_name.split('.').pop();
-    return extension_to_lang[file_ext] || file_ext;
-}
+    // (highlight.min.js needs its grammar too)
+    const extension_to_lang = {
+        "c": "c",
+        "h": "c",
+        "cpp": "cpp",
+        "cc": "cpp",
+        "cxx": "cpp",
+        "c++": "cpp",
+        "C": "cpp",
+        "cs": "csharp",
+        "go": "go",
+        "hs": "haskell",
+        "java": "java",
+        "js": "javascript",
+        "pas": "delphi",
+        "php": "php",
+        "py": "python",
+        "rs": "rust",
+    };
+    const dot = file_name.lastIndexOf(".");
+    const extension = file_name.slice(dot + 1);
+    return dot >= 0 && Object.hasOwn(extension_to_lang, extension) ?
+        extension_to_lang[extension] : "plaintext";
+};
+
+/**
+ * Fill element (a jQuery object) with text highlighted as language, and
+ * return it. File content only reaches the page escaped, as
+ * hljs.highlight returns it.
+ */
+CMS.AWSUtils.fill_code = function(element, text, language) {
+    return element.html(hljs.highlight(text, {language: language}).value);
+};
 
 /**
  * This is called when we receive file content, or an error message.
@@ -276,18 +296,28 @@ CMS.AWSUtils.prototype.file_received = function(response, error) {
         elements.push($('<a>').text(CMS.AWSUtils.t("copy")).prop('href', '#').on('click', (event) => {
             var range = document.createRange();
             var code_area = $('#subpage_content code')[0];
-            range.setStartBefore(code_area);
-            range.setEndAfter(code_area);
+            range.selectNodeContents(code_area);
             window.getSelection().removeAllRanges();
             window.getSelection().addRange(range);
             // execCommand is deprecated, but this seems much less annoying than the new clipboard api
             document.execCommand('copy');
             event.preventDefault(); // prevent the <a> from navigating
         }));
-        var codearea = $('<code>').text(response).addClass('line-numbers').addClass('language-' + lang_name);
-        elements.push($('<pre>').append(codearea));
+        // The HTML parser turns CRLF and CR into LF. Do it first, so that
+        // no highlight span ends between the two and doubles the line.
+        const text = response.replace(/\r\n?/g, "\n");
+        const lines = text.split("\n");
+        // The end of the last line does not start another one.
+        if (lines[lines.length - 1] === "") {
+            lines.pop();
+        }
+        // Beside the code, not inside it, so that "Copy" takes only the code.
+        const gutter = $('<span>').text(lines.map((_, i) => i + 1).join("\n"))
+            .addClass('line-numbers').attr('aria-hidden', 'true');
+        const codearea = CMS.AWSUtils.fill_code(
+            $('<code>').addClass('language-' + lang_name), text, lang_name);
+        elements.push($('<pre>').addClass('code-view').append(gutter).append(codearea));
         this.display_subpage(elements);
-        Prism.highlightAllUnder(document.getElementById('subpage_content'));
     }
 };
 

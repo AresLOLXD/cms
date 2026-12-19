@@ -46,6 +46,8 @@ VENDORED = {
         ("5.3.9", "MIT", "Bootstrap v5.3.9"),
     "cms/server/admin/static/chart.umd.min.js":
         ("4.6.2", "MIT", "Chart.js v4.6.2"),
+    "cms/server/admin/static/highlight.min.js":
+        ("11.13.0", "BSD-3-Clause", "Highlight.js v11.13.0"),
     "cms/server/admin/static/prism.js":
         ("1.30.0", "MIT", "PrismJS 1.30.0"),
     "cms/server/admin/static/prism.css":

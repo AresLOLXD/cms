@@ -65,6 +65,7 @@ export default defineConfig([
     },
     sharedNames("cms/server/admin/static", [
         "get_cookie",  // web_rpc.js
+        "hljs",        // highlight.min.js
         "Prism",       // prism.js
         "utils",       // templates/base.html
     ]),

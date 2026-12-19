@@ -262,8 +262,9 @@ def test_raised_texts_are_checked_outside_the_handlers(monkeypatch):
 def test_every_script_is_checked():
     # The templates and Python files are found on disk; the scripts are
     # listed, so a new one must be added to SCRIPT_FILES. The vendored
-    # ones (Chart.js, prism) are not ours.
+    # ones (Chart.js, highlight.js) are not ours.
     on_disk = {str(f.relative_to(lint.ADMIN))
                for f in (lint.ADMIN / "static").glob("*.js")
-               if f.name not in ("chart.umd.min.js", "prism.js")}
+               if f.name not in (
+                   "chart.umd.min.js", "highlight.min.js", "prism.js")}
     assert on_disk == set(lint.SCRIPT_FILES)
