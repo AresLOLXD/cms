@@ -191,6 +191,13 @@ def run_page_script(html: str, steps: list[list],
     return json.loads(result.stdout)
 
 
+# The reset of a form, and what it then does: the reset event comes before the
+# form is reset, so the list picks its first language as on a fresh page.
+RESET = ["document.on(reset,form)", "form", {}]
+RESET_CALLS = ["form.find(select[name=language] option)",
+               "form.find(select[name=language] option).removeAttr(disabled)"]
+
+
 def assert_dialog(test: unittest.TestCase, html: str, dialog_id: str,
                   title: str) -> None:
     """Check that a page has one Bootstrap 5 dialog that can be closed.
@@ -432,6 +439,13 @@ class TestDetailsDialog(unittest.TestCase):
 
 
 class TestPage(unittest.TestCase):
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_reset_enables_every_language_again(self):
+        # Requirement: the forms keep their actions, fields and inputs (after
+        # Reset the list of languages is as on a fresh page)
+        self.assertEqual(run_page_script(submissions_page(), [RESET])[0],
+                         RESET_CALLS)
 
     def test_the_score_summary_boxes_are_cards(self):
         # Requirement: the score summary boxes keep their score classes

@@ -33,7 +33,7 @@ from cms.locale import DEFAULT_TRANSLATION
 from cmstestsuite.unit_tests.server.contest.controls_menu_cws_test import \
     XSRF, logged_in_page
 from cmstestsuite.unit_tests.server.contest.submissions_cws_test import \
-    CPP, assert_dialog, run_page_script
+    CPP, RESET, RESET_CALLS, assert_dialog, run_page_script
 
 
 def make_task(task_id: int, name: str, submission_format: list[str],
@@ -150,19 +150,20 @@ class TestForms(unittest.TestCase):
             r'action="/c/tasks/zip/test" method="POST">(.*?)</form>', html)
 
         self.assertEqual(len(forms), 2)
-        for field_id, name in (("input0", "a.txt"), ("input1", "b.txt"),
-                               ("input_file", "input")):
+        for field_id, name in (("input1_0", "a.txt"), ("input1_1", "b.txt"),
+                               ("input_file_1", "input")):
             self.assertRegex(
                 forms[0], r'<label class="form-label[^"]*" for="%s">'
                 % field_id)
             self.assertRegex(
                 forms[0], r'<input type="file" class="form-control"\s+'
                 r'id="%s" name="%s"' % (field_id, name))
-        self.assertIn(".not('#input_file')", forms[0])
+        # the test input does not filter the languages
+        self.assertIn(".not('[name=input]')", forms[0])
         self.assertRegex(forms[0],
                          r'<select class="form-select" name="language">')
         self.assertRegex(forms[1], r'<input type="file" '
-                         r'class="form-control" id="input_zip" '
+                         r'class="form-control" id="input_zip_1" '
                          r'name="submission"')
         for form in forms:
             self.assertIn(XSRF, form)
@@ -170,6 +171,25 @@ class TestForms(unittest.TestCase):
                           form)
             self.assertIn('<button type="reset" class="btn btn-secondary">',
                           form)
+
+
+    def test_each_label_points_to_the_field_of_its_own_task(self):
+        # Requirement: The testing page shows one task at a time (a label of
+        # a tab must not reach a field of another tab)
+        html = render_testing_page(
+            [make_task(1, "zip", ["a.txt", "b.txt"]),
+             make_task(2, "other", ["c.txt", "d.txt"]),
+             make_task(3, "sum", ["sum.%l"])])
+
+        ids = re.findall(r'\sid="([^"]*)"', html)
+        self.assertEqual(sorted(ids), sorted(set(ids)))
+        forms = re.findall(r'(?s)<form [^>]*/test" method="POST">(.*?)</form>',
+                           html)
+        self.assertEqual(len(forms), 5)
+        for form in forms:
+            self.assertEqual(
+                re.findall(r'<label [^>]*for="([^"]*)"', form),
+                re.findall(r'<input type="file"[^>]*?\sid="([^"]*)"', form))
 
 
 class TestList(unittest.TestCase):
@@ -235,6 +255,14 @@ class TestList(unittest.TestCase):
 
 
 class TestDetails(unittest.TestCase):
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_reset_enables_every_language_again(self):
+        # Requirement: the forms keep their actions, fields and inputs (after
+        # Reset the list of languages is as on a fresh page)
+        self.assertEqual(
+            run_page_script(render_testing_page(), [RESET])[0],
+            RESET_CALLS)
 
     def test_the_test_details_dialog(self):
         # Scenario: Opening user test details

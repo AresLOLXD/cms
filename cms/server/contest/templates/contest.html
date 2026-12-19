@@ -52,6 +52,12 @@ $(document).ready(function () {
     }).trigger('resize');
 });
 
+// Reset clears the files, so every language can be chosen again. The event
+// comes before the reset, which then picks the first language.
+$(document).on("reset", "form", function () {
+    $(this).find("select[name=language] option").removeAttr("disabled");
+});
+
 {% block additional_js %}{% endblock additional_js %}
     </script>
 {% endblock js %}
