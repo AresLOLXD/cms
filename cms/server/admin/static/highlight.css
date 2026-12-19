@@ -1,0 +1,100 @@
+/* Code shown by AWS in the file viewer and the diff, highlighted by
+   highlight.js. The colors are the --code-* tokens of aws_style.css, which
+   have a light and a dark set. */
+
+pre.code-view {
+    display: flex;
+    margin: 0.5em 0;
+    padding: 1em;
+    overflow: auto;
+    color: var(--code-text);
+    background: var(--code-bg);
+    font-family: Consolas, Monaco, 'Andale Mono', 'Ubuntu Mono', monospace;
+    line-height: 1.5;
+    tab-size: 4;
+}
+
+pre.code-view > * {
+    font: inherit;
+}
+
+/* As wide as its longest line, and at least as wide as the view. */
+pre.code-view > code {
+    flex: 1 0 auto;
+}
+
+pre.code-view ::selection {
+    background: var(--code-selection);
+}
+
+pre.code-view > .line-numbers {
+    flex: none;
+    margin-right: 1em;
+    padding-right: 0.8em;
+    border-right: 1px solid var(--code-punct);
+    color: var(--code-punct);
+    text-align: right;
+    user-select: none;
+}
+
+.hljs-comment,
+.hljs-quote {
+    color: var(--code-comment);
+}
+
+.hljs-punctuation {
+    color: var(--code-punct);
+}
+
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-symbol,
+.hljs-tag {
+    color: var(--code-number);
+}
+
+.hljs-built_in,
+.hljs-char,
+.hljs-string {
+    color: var(--code-string);
+}
+
+.hljs-operator {
+    color: var(--code-operator);
+}
+
+.hljs-attr,
+.hljs-keyword,
+.hljs-type {
+    color: var(--code-keyword);
+}
+
+.hljs-name,
+.hljs-title {
+    color: var(--code-function);
+}
+
+.hljs-regexp,
+.hljs-template-variable,
+.hljs-variable {
+    color: var(--code-important);
+}
+
+/* The diff. A block is as wide as the code, so a mark covers the whole line. */
+.diff-added,
+.diff-removed {
+    display: block;
+}
+
+.diff-added {
+    background: rgba(0, 255, 128, 0.1);
+}
+
+.diff-removed {
+    background: rgba(255, 0, 0, 0.1);
+}
+
+.diff-hunk {
+    color: var(--code-comment);
+}

@@ -612,7 +612,7 @@ class TestScriptKeys(unittest.TestCase):
         found = []
         for script in sorted(STATIC.iterdir(), key=lambda p: p.name):
             if script.name.endswith(".js") and script.name not in (
-                    "prism.js", "jquery.min.js"):
+                    "highlight.min.js", "jquery.min.js"):
                 for number, line in enumerate(
                         script.read_text(encoding="utf-8").splitlines(), 1):
                     if re.search(r"\b(alert|confirm|prompt)\(\s*[\"']", line):
