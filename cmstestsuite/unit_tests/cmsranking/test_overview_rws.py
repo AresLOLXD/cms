@@ -36,7 +36,8 @@ STATIC = importlib.resources.files("cmsranking").joinpath("static")
 OVERVIEW_JS = STATIC.joinpath("Overview.js")
 
 # Runs argv[1] (the script) on the data and steps in argv[2] and prints the
-# drawn elements after Overview.init() and after every step.
+# drawn elements and the attributes of the markers after Overview.init() and
+# after every step.
 HARNESS = r"""
 const fs = require("fs");
 const vm = require("vm");
@@ -59,6 +60,7 @@ const element = (tag) => ({
 });
 const host = element("div");
 let width = cfg.width, height = cfg.height, resize, scrolled = [];
+let prevented = 0;
 const handlers = {};
 const window = {};
 const $ = (what) => what === window
@@ -73,6 +75,7 @@ const DataStore = {
     users: cfg.users,
     user_count: Object.keys(cfg.users).length,
     global_max_score: cfg.max_score,
+    global_score_precision: 1,
     user_update: events(), score_events: events(), rank_events: events(),
     select_events: events(),
 };
@@ -87,12 +90,19 @@ const context = {
     $, window, DataStore,
     document: { createElementNS: (ns, tag) => element(tag) },
     I18n: { t: (key) => key },
-    Scoreboard: { scroll_into_view(key) { scrolled.push(key); } },
+    Scoreboard: {
+        scroll_into_view(key) { scrolled.push(key); },
+        full_name: (user) => (user.f_name + " " + user.l_name).trim(),
+    },
     performance: { now: () => now },
     requestAnimationFrame(fn) { frames.set(++frameId, fn); return frameId; },
     cancelAnimationFrame(id) { frames.delete(id); },
 };
 vm.createContext(context);
+// The real rounding; the rest of DataStore.js needs more than these stubs.
+vm.runInContext(fs.readFileSync(
+    process.argv[1].replace(/Overview\.js$/, "DataStore.js"), "utf8",
+).match(/^function round_to_str\([\s\S]*?^}/m)[0], context);
 vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
 const Overview = context.Overview;
 
@@ -129,7 +139,15 @@ const step = {
         const user = cfg.users[id];
         const delta = value - user.global;
         user.global = value;
+        const before = Object.entries(cfg.users).map(([k, u]) => [k, u.rank]);
         rank();
+        // As in DataStore, the rank events come before the score handlers.
+        for (const [k, old] of before) {
+            const other = cfg.users[k];
+            if (other.rank !== old) {
+                DataStore.rank_events.fn(k, other, other.rank - old);
+            }
+        }
         DataStore.score_events.fn(id, user, "task", {}, delta);
     },
     select(id, color) {
@@ -137,17 +155,23 @@ const step = {
         DataStore.select_events.fn(id, color);
     },
     click(index) { clickables()[index].listeners.click(); },
+    key(index, key) {
+        clickables()[index].listeners.keydown(
+            { key, preventDefault() { prevented += 1; } });
+    },
 };
+const attributes = () => clickables().map((c) => ({ ...c.attrs }));
 
 Overview.init();
-const snapshots = [drawn()];
+const snapshots = [drawn()], buttons = [attributes()];
 for (const [name, ...args] of cfg.steps) {
     step[name](...args);
     snapshots.push(drawn());
+    buttons.push(attributes());
 }
 const classes = cfg.classes.map(
     ([score, max]) => Overview.get_score_class(score, max));
-console.log(JSON.stringify({ snapshots, classes, scrolled,
+console.log(JSON.stringify({ snapshots, buttons, classes, scrolled, prevented,
                              pending: frames.size }));
 """
 
@@ -310,6 +334,48 @@ class TestOverviewChart(unittest.TestCase):
     def test_a_click_on_a_marker_scrolls_to_the_user(self):
         out = run_script(users(["u12"]), steps=[["click", 0]])
         self.assertEqual(out["scrolled"], ["u12"])
+
+    def test_a_marker_takes_keyboard_focus(self):
+        # Scenario: A marker takes keyboard focus
+        buttons = run_script(users(EIGHT))["buttons"][0]
+        self.assertEqual([(b.get("tabindex"), b.get("role")) for b in buttons],
+                         [("0", "button")] * 8)
+
+    def test_enter_activates_a_marker(self):
+        # Scenario: Enter activates a marker
+        out = run_script(users(["u12"]), steps=[["key", 0, "Enter"]])
+        self.assertEqual(out["scrolled"], ["u12"])
+
+    def test_space_activates_a_marker(self):
+        # Scenario: Space activates a marker
+        out = run_script(users(["u12"]), steps=[["key", 0, " "]])
+        self.assertEqual(out["scrolled"], ["u12"])
+        self.assertEqual(out["prevented"], 1)
+
+    def test_other_keys_are_left_alone(self):
+        # Scenario: Other keys are left alone
+        out = run_script(users(["u12"]), steps=[
+            ["key", 0, "Tab"], ["key", 0, "a"]])
+        self.assertEqual(out["scrolled"], [])
+        self.assertEqual(out["prevented"], 0)
+
+    def test_the_name_of_a_marker(self):
+        # Scenario: The name says who and where
+        buttons = run_script(users(["u12"]))["buttons"][0]
+        self.assertEqual(buttons[0].get("aria-label"),
+                         "Name12 Last12, col.score 228, col.rank 13")
+
+    def test_the_name_follows_a_score_change(self):
+        # Scenario: The name follows a score change
+        out = run_script(users(["u12"]), steps=[["score", "u12", 260]])
+        self.assertEqual(out["buttons"][-1][0].get("aria-label"),
+                         "Name12 Last12, col.score 260, col.rank 4")
+
+    def test_the_name_follows_a_rank_change(self):
+        # Scenario: The name follows a rank change
+        out = run_script(users(["u12"]), steps=[["score", "u40", 260]])
+        self.assertEqual(out["buttons"][-1][0].get("aria-label"),
+                         "Name12 Last12, col.score 228, col.rank 14")
 
     def test_score_classes(self):
         cases = [(-1, 300), (0, 300), (0.5, 300), (19.99, 300), (20, 300),
