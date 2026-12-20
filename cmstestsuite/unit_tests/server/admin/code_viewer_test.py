@@ -215,6 +215,9 @@ PASCAL = "program a;\n{ note }\nbegin\n  writeln('hi');\nend.\n"
 PROBE = ('</code></pre><img src=x onerror=alert(1)>\n'
          's = "<img src=x onerror=alert(2)>"; // </pre> &amp;\n')
 
+KAREL_JAVA = "class program {\n    program() {\n        move();\n    }\n}\n"
+KAREL_PASCAL = "iniciar-programa\n{ note }\nfinalizar-programa\n"
+
 # What each language of CMS is highlighted as.
 HIGHLIGHTED_AS = {
     "C11 / gcc": "c",
@@ -248,6 +251,9 @@ class TestFileViewer(unittest.TestCase):
         # Scenario: Every contest language
         expected = {}
         for language in LANGUAGES:
+            # An installed plugin is not ours to have a grammar for.
+            if not type(language).__module__.startswith("cms."):
+                continue
             for extension in (language.source_extensions
                               + language.header_extensions):
                 # A header of C++ is named as one of C.
@@ -266,13 +272,40 @@ class TestFileViewer(unittest.TestCase):
         shown = open_file("a.hs", "main :: IO ()\nmain = pure () -- x\n")
         self.assertIn('class="hljs-comment"', shown)
 
+    def test_a_karel_submission_in_java_syntax(self):
+        # Scenario: A Karel submission in Java syntax
+        shown = open_file("a.kcode", KAREL_JAVA)
+
+        self.assertIn('<code class="language-java">', shown)
+        self.assertIn('<span class="hljs-keyword">class</span>', shown)
+
+    def test_a_karel_submission_in_pascal_syntax(self):
+        # Scenario: A Karel submission in Pascal syntax
+        # Words that only contain the declaration's are not the declaration.
+        for content in (KAREL_PASCAL, "{ subclass program, class programa }"):
+            shown = open_file("a.kcode", content)
+
+            self.assertIn('<code class="language-delphi">', shown)
+            self.assertIn('class="hljs-comment"', shown)
+
+    def test_a_karel_file_that_names_its_syntax(self):
+        # Scenario: A Karel file that names its syntax
+        # The extension decides, whatever the text declares.
+        for name, content, language in (
+                ("a.kj", KAREL_PASCAL, "java"),
+                ("a.kp", KAREL_JAVA, "delphi")):
+            shown = open_file(name, content)
+
+            self.assertIn('<code class="language-%s">' % language, shown)
+
     def test_an_unknown_extension(self):
         # Scenario: An unknown extension
         content = "int x = 1; // <b>\n"
         # No extension, a name that only looks like one, capitals that CMS
         # does not take as Pascal, a property every JavaScript object has.
+        # Nor the other two of Karel, which do not say which syntax.
         for name in ("a.xyz", "output", "py", "a.PAS", "a.constructor",
-                     "input_sample.01"):
+                     "input_sample.01", "kcode", "a.kc", "a.txt"):
             code = element(open_file(name, content), "code")
 
             self.assertNotIn("<span", code, name)
@@ -413,6 +446,19 @@ class TestDiff(unittest.TestCase):
             self.assertTrue(content.startswith(
                 prefix + '<span class="hljs-keyword">return</span>'), content)
         self.assertNotIn("<span", lines[0][1])
+
+    def test_comparing_two_karel_submissions(self):
+        # Scenario: Comparing two Karel submissions
+        # The declaration is in a context, removed or added line.
+        for prefix in " -+":
+            sent = ["@@ -1,2 +1,2 @@", prefix + "class program {",
+                    "+    while (true) {}"]
+
+            shown = compare("a.kcode", "\n".join(sent))
+
+            self.assertIn('<code class="language-java">', shown)
+            for _, content in diff_lines(shown)[1:]:
+                self.assertIn('class="hljs-keyword"', content)
 
     def test_a_line_with_a_very_long_word(self):
         # Scenario: A very long word (compared)
