@@ -228,9 +228,10 @@ document.addEventListener('keydown', function(event) {
 
 /**
  * Return the highlight.js language of a file, by its extension. An unknown
- * one is plain text: the language is never guessed.
+ * one is plain text: the language is never guessed. A Karel .kcode file is in
+ * one of two syntaxes, told apart by its text.
  */
-CMS.AWSUtils.filename_to_lang = function(file_name) {
+CMS.AWSUtils.filename_to_lang = function(file_name, text) {
     // TODO: update if adding a new language to cms
     // (highlight.min.js needs its grammar too)
     const extension_to_lang = {
@@ -246,6 +247,8 @@ CMS.AWSUtils.filename_to_lang = function(file_name) {
         "hs": "haskell",
         "java": "java",
         "js": "javascript",
+        "kj": "java",
+        "kp": "delphi",
         "pas": "delphi",
         "php": "php",
         "py": "python",
@@ -253,6 +256,11 @@ CMS.AWSUtils.filename_to_lang = function(file_name) {
     };
     const dot = file_name.lastIndexOf(".");
     const extension = file_name.slice(dot + 1);
+    if (dot >= 0 && extension === "kcode") {
+        // shortcut: a diff without the declaration is coloured as Pascal;
+        // send the syntax from the server if that ever misleads.
+        return /\bclass\s+program\b/.test(text) ? "java" : "delphi";
+    }
     return dot >= 0 && Object.hasOwn(extension_to_lang, extension) ?
         extension_to_lang[extension] : "plaintext";
 };
@@ -296,7 +304,7 @@ CMS.AWSUtils.prototype.file_received = function(response, error) {
             this.display_subpage(elements);
             return;
         }
-        var lang_name = CMS.AWSUtils.filename_to_lang(file_name);
+        var lang_name = CMS.AWSUtils.filename_to_lang(file_name, response);
 
         elements.push($('<h1>').text(file_name));
         elements.push($('<a>').text(CMS.AWSUtils.t("download")).prop("href", url));
@@ -1330,7 +1338,7 @@ CMS.AWSUtils.prototype.show_diff = function(response, error) {
             elements.push($('<p>').text(x.status));
             continue;
         }
-        var lang_name = CMS.AWSUtils.filename_to_lang(x.fname);
+        var lang_name = CMS.AWSUtils.filename_to_lang(x.fname, x.diff);
         const codearea = CMS.AWSUtils.diff_code(x.diff, lang_name);
         elements.push($('<pre>').addClass('code-view').append(codearea));
     }
